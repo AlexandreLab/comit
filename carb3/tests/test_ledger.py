@@ -125,7 +125,7 @@ def test_eligibility_drops_get_their_own_table_not_the_screens(tmp_path: Path) -
         build=empty, disposal=empty, unit_flow=empty,
     )
     drop = EligibilityDrop(
-        "fx-dairy", "boiler_steam_hot_water", "boiler_lt_coal", "max_share",
+        "fx-dairy", "process_hot_water_and_steam", "boiler_lt_coal", "max_share",
         "max_share 0.00 is a prohibition on heat_60_100",
     )
     report = ledger.RunReport(

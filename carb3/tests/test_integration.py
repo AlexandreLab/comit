@@ -911,7 +911,7 @@ def test_the_problem_is_sparse_not_dense(runs: dict[str, Run], premise_id: str) 
 
 
 def _grade_two_dispatch(run: Run) -> pd.DataFrame:
-    """z on ``boiler_steam_hot_water``'s grade-2 duty, which is §4.2's contest exactly.
+    """z on ``process_hot_water_and_steam``'s grade-2 duty, which is §4.2's contest exactly.
 
     Not every ``heat_60_100`` row: ``mvp-dairy``'s ``site_services`` duty has a heat pump
     as its *incumbent* (the README's one substitution, made when every SPC unit was
@@ -921,7 +921,7 @@ def _grade_two_dispatch(run: Run) -> pd.DataFrame:
     dispatch = run.tables.dispatch
     return dispatch[
         (dispatch["carrier_id"] == "heat_60_100")
-        & (dispatch["process_id"] == "boiler_steam_hot_water")
+        & (dispatch["process_id"] == "process_hot_water_and_steam")
     ]
 
 
@@ -1095,7 +1095,7 @@ def test_carbon_off_switches_the_premise_to_on_site_generation_not_to_the_boiler
     exceed import, and there is no on-site generation"; §9 lists on-site generation, CHP
     and PV among the exclusions. None of that is enforced anywhere. ``unit_input_output``
     carries **23 ``coproduct`` rows**, four gas CHPs clear the §3.2 screen, and
-    ``chp_gas_ccgt`` is eligible for ``boiler_steam_hot_water`` at ``Food Processing
+    ``chp_gas_ccgt`` is eligible for ``process_hot_water_and_steam`` at ``Food Processing
     Centre`` with ``electricity`` at ``+1.3`` per PJ of grade-3 heat. C8 credits that
     coproduct like any other flow, so the site generates.
 

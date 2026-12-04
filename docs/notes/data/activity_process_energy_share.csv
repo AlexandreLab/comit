@@ -199,10 +199,10 @@ Food Processing Centre,default,compressed_air,electricity,0.1,,,engineering,"[DE
 Food Processing Centre,default,machinery_motors,electricity,0.45,,,engineering,"[DECC2015FD] Motors:refrigeration:compressed air = 12:5:2 of sector energy (Section 1.3, p11) scaled to the electricity vector with a lighting/site residual",medium
 Food Processing Centre,default,refrigeration,electricity,0.25,0.15,0.5,engineering,"[DECC2015FD] Subsector refrigeration electricity shares range 25% (liquid milk) to 50%+ (meat, ready meals) (Section 3.2.7, p35); 0.25 taken as generic mixed-site value",medium
 Food Processing Centre,default,site_services,electricity,0.2,,,engineering,"[DECC2015FD] Residual for lighting, HVAC, offices; document level",medium
-Food Processing Centre,default,boiler_steam_hot_water,gas,0.62,,,engineering,"[DECC2015FD] Gas is ~2/3 of sector fuel and boilers:direct heating = 54:27 (Section 1.3, p11); gas allocated pro-rata to the two heat technologies plus a small space-heat allowance",medium
+Food Processing Centre,default,process_hot_water_and_steam,gas,0.62,,,engineering,"[DECC2015FD] Gas is ~2/3 of sector fuel and boilers:direct heating = 54:27 (Section 1.3, p11); gas allocated pro-rata to the two heat technologies plus a small space-heat allowance",medium
 Food Processing Centre,default,direct_heating,gas,0.31,,,engineering,"[DECC2015FD] Pro-rata from boilers:direct heating = 54:27 (Section 1.3, p11)",medium
 Food Processing Centre,default,site_services,gas,0.07,,,engineering,[DECC2015FD] Residual allowance for gas space heating of buildings; document level,medium
-Food Processing Centre,default,boiler_steam_hot_water,oil,0.85,,,engineering,[DECC2015FD] Oil in food sites is overwhelmingly a boiler/backup boiler fuel (minor oil use noted at document level); direct oil firing of food is rare,low
+Food Processing Centre,default,process_hot_water_and_steam,oil,0.85,,,engineering,[DECC2015FD] Oil in food sites is overwhelmingly a boiler/backup boiler fuel (minor oil use noted at document level); direct oil firing of food is rare,low
 Food Processing Centre,default,site_services,oil,0.15,,,engineering,Allowance for oil-fired space heating at off-gas-grid sites,low
 Foundry,default,melting_holding,coal,1.0,,,engineering,[SF_BREF2024] Document level: cupola foundry coke (classed under the solid-fuel/coal vector) is consumed entirely in the melting furnace.,medium
 Foundry,default,fettling_finishing,electricity,0.06,,,published_sec,[EPPICH2004] Cleaning/processing 14.5% at one facility (Exhibit 3.36); conservative central value.,medium

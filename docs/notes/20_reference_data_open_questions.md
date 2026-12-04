@@ -49,7 +49,7 @@ These are the ones with a consequence outside the reference data.
 
    | Lane | Multi-duty processes | `site_services` | other |
    |---|---|---|---|
-   | `duty_a` | 20 | 19 | 1 (the worked example's sourced `boiler_steam_hot_water` split) |
+   | `duty_a` | 20 | 19 | 1 (the worked example's sourced `process_hot_water_and_steam` split) |
    | `duty_b` | 31 | 14 | 17 |
 
    Splitting `site_services` into end-use processes — **agreed 2026-09-15**, and the substance
@@ -628,7 +628,7 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     generation makes consumption exceed import, and there is no on-site generation"; §9
     lists on-site generation, CHP and PV among the exclusions. Nothing enforces any of it.
     `unit_input_output.csv` carries 23 rows with `role = coproduct`, four gas CHPs clear the
-    admission screen, and `chp_gas_ccgt` is eligible for `boiler_steam_hot_water` at `Food
+    admission screen, and `chp_gas_ccgt` is eligible for `process_hot_water_and_steam` at `Food
     Processing Centre` with `electricity` at `+1.3` per PJ of grade-3 heat. C8 credits that
     coproduct like any other flow. Run `mvp-minimal` with `carbon_price` at zero and the
     model builds a gas CHP, spends its coproduct electricity on heat pumps, and imports **no
