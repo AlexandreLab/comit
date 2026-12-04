@@ -316,8 +316,8 @@ def test_the_example_scenario_solves_all_three_premises(tmp_path, capsys) -> Non
     duty = pd.read_parquet(tmp_path / "mvp-dairy" / "duty.parquet")
     tiers = duty.groupby("process_id")["scale_tier"].agg(lambda s: set(s).pop()).to_dict()
     assert tiers == {
-        "boiler_steam_hot_water": "premise",
-        "compressed_air": "premise",
+        "boiler_steam_hot_water": "premise_process",
+        "compressed_air": "premise_process",
         "direct_heating": "premise",
         "machinery_motors": "premise",
         "refrigeration": "premise_process",

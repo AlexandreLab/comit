@@ -85,7 +85,7 @@ rungs. Checked 2026-12-04:
 | Premise | Rows that reach it | Objective, empty index | Objective, example |
 |---|---|---|---|
 | `mvp-minimal` | The activity series, rising to 1.10 by 2045 | £39.5707m | £41.2819m |
-| `mvp-dairy` | A premise series, 1.15 from 2030, which replaces the activity series; `refrigeration` named at 1.20 from 2030; `site_services` flat | £142.7571m | £154.0643m |
+| `mvp-dairy` | A premise series, 1.15 from 2030, which replaces the activity series; three processes named, each replacing the premise series for itself: `refrigeration` at 1.20 from 2030, `boiler_steam_hot_water` at 1.10 from 2030 and 1.05 from 2040, `compressed_air` at 0.95 in 2025 and 1.05 from 2030; `site_services` flat | £142.7571m | £151.8000m |
 | `mvp-cement` | The activity series, falling to 0.85 by 2045; `raw_meal_homogenisation` flat | £3,640.0994m | £3,469.2092m |
 
 ## Before the solve: one screen and two checks
