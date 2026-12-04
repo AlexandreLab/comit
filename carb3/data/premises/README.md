@@ -148,7 +148,7 @@ age); a row with no `commissioned_year` falls back to `construction_year`, then 
 | Field | Required | Key | What it means | Example |
 |---|---|---|---|---|
 | `premise_id` | yes | **PK** part; with the next two fields, → `premise_process_detail` | The premise | `mvp-dairy` |
-| `process_id` | yes | **PK** part; part of the same link | The process. With `premise_id` and `valid_from_year`, points at the parent `premise_process_detail` row | `boiler_steam_hot_water` |
+| `process_id` | yes | **PK** part; part of the same link | The process. With `premise_id` and `valid_from_year`, points at the parent `premise_process_detail` row | `process_hot_water_and_steam` |
 | `valid_from_year` | yes | **PK** part; completes the link to `premise_process_detail`, so it must equal the parent row's value | **Not a date of its own.** It names which parent window this row belongs to, so it always equals that parent row's `valid_from_year`. The rows under a window list the plant as at the end of the window: the base year for an open window, `valid_to_year` for a closed one. Only rows under the window valid at the base year are aged: plant under a closed window is gone, and ageing it would strand an asset that no longer exists | `2011` on both boiler-house rows, though the boiler was installed in 2016 |
 | `cohort_id` | yes | **PK** part | The row's number within its window. `1`, `2`, … is enough | `1` and `2` on `mvp-dairy`'s boiler process |
 | `unit_id` | yes | → `unit.csv`, and must be admitted by `unit_eligibility.csv` | The unit this cohort is. Must be in `unit.csv` and eligible for this process at this activity. A unit appears twice in one window only with two different `commissioned_year` values | cohort 1 is `chp_gas_turbine`, cohort 2 is `boiler_lt_gas`; `mvp-cement`'s kiln line is `kiln_dry_coal` and `kiln_dry_gas` (D13, one primary carrier per unit) |
@@ -193,7 +193,7 @@ Two consequences worth knowing before reading a number:
 |---|---|
 | `carb3_activity` | `Food Processing Centre` |
 | Cut from | **Written fresh.** No worked example |
-| Processes | One: `boiler_steam_hot_water` |
+| Processes | One: `process_hot_water_and_steam` |
 | Duties | Two: `heat_60_100` grade 2 (LTH, 0.046180 PJ/yr) and `heat_100_150` grade 3 (STM, 0.053820 PJ/yr) |
 | Incumbents | One: `boiler_lt_gas`, commissioned 2009, `capacity_share` 1.000000 |
 | Base-year energy | `natural_gas` 0.113636 PJ/yr; four explicit `not_consumed` zeros |
@@ -205,7 +205,7 @@ avoidable cost of the incumbent gas boiler — on the grade-2 duty. `boiler_lt_g
 covers both duties and the premise needs no second incumbent.
 
 **The duty clears `min_duty`.** `unit_eligibility.csv` puts `heat_pump_lt_air` at `min_duty`
-0.01 PJ/yr on `boiler_steam_hot_water`. The grade-2 duty is **0.046180 PJ/yr**, 4.6× the
+0.01 PJ/yr on `process_hot_water_and_steam`. The grade-2 duty is **0.046180 PJ/yr**, 4.6× the
 floor, so the demonstration unit is not screened out.
 
 **Which figures are synthetic.** All of them. `known_activity` is 0.100000 PJ/yr, chosen round
@@ -234,14 +234,14 @@ process CO₂, no co-firing, no second cohort.
 **What it exists to exercise.** The low- and mid-grade heat route with a genuine heat-pump
 option, and the `max_share` 0.00 prohibition. `unit_eligibility.csv` carries exactly one
 `max_share` 0.00 row — `boiler_lt_coal` at `Food Processing Centre` on
-`boiler_steam_hot_water` — and this premise runs that process, so the prohibition is actually
+`process_hot_water_and_steam` — and this premise runs that process, so the prohibition is actually
 tested rather than merely present. `heat_pump_lt_air` contends on the boiler house's grade-2
 duty, 0.060763 PJ/yr, clearing its 0.01 floor, and on the grade-1 space heating, 0.018480
 PJ/yr, beside the grade-1 `heat_pump_spc_air`.
 
 **Which figures are taken from the worked example.** The premise record (§1.1), both
 connections (§1.4), the base-year energy rows (§1.2), the six processes and their
-`valid_from_year` values (§1.5), and the `boiler_steam_hot_water` and `direct_heating` units
+`valid_from_year` values (§1.5), and the `process_hot_water_and_steam` and `direct_heating` units
 and cohorts (§1.6). Every `known_activity` is the example's §3.2 duty figure for that process,
 except `site_services`: 0.033661 PJ/yr is set so the reference SPC share 0.549 reproduces the
 example's 0.018480 SPC duty exactly.

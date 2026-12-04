@@ -330,7 +330,7 @@ lime kilns. Sourcing them is new research, not a data-migration exercise. **Ques
    `process_name` and `equipment_examples`, in the constant `PROCESS_FAMILIES`, and every
    row derived that way carries `provenance = proxy` and says so in `notes`. Six
    `process_id`s are **not** proxies because the two worked examples fix them outright:
-   `site_services` → `SPC` + `MOT`, `boiler_steam_hot_water` → `LTH` + `STM`,
+   `site_services` → `SPC` + `MOT`, `process_hot_water_and_steam` → `LTH` + `STM`,
    `direct_heating` → `DRY`, `refrigeration` → `REF`, `machinery_motors` → `MOT`,
    `compressed_air` → `MOT`.
 2. **A process may carry several families,** as §3.3's `duty_share` requires and as the

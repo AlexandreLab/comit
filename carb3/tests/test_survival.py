@@ -271,7 +271,7 @@ def test_vintage_capacity_inverts_gamma_alpha_to_get_the_capacity_behind_a_duty(
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "valid_from_year": 2009,
                 "valid_to_year": None,
                 "known_activity": 0.1,
@@ -280,7 +280,7 @@ def test_vintage_capacity_inverts_gamma_alpha_to_get_the_capacity_behind_a_duty(
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "unit_id": "boiler_lt_gas",
                 "commissioned_year": 2009,
                 "capacity_share": 1.0,
@@ -306,7 +306,7 @@ def test_vintage_capacity_takes_a_stated_known_capacity_over_the_activity() -> N
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "valid_from_year": 2009,
                 "valid_to_year": None,
                 "known_capacity": 0.95,
@@ -316,7 +316,7 @@ def test_vintage_capacity_takes_a_stated_known_capacity_over_the_activity() -> N
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "unit_id": "boiler_lt_gas",
                 "commissioned_year": 2009,
                 "capacity_share": 1.0,
@@ -338,7 +338,7 @@ def test_vintage_capacity_divides_a_stated_known_capacity_by_gamma() -> None:
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "valid_from_year": 2009,
                 "valid_to_year": None,
                 "known_capacity": 0.063072,
@@ -348,7 +348,7 @@ def test_vintage_capacity_divides_a_stated_known_capacity_by_gamma() -> None:
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "unit_id": "pv_like",
                 "commissioned_year": 2009,
                 "capacity_share": 1.0,
@@ -399,7 +399,7 @@ def test_vintage_capacity_uses_known_capacity_when_activity_is_blank() -> None:
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "valid_from_year": 2009,
                 "valid_to_year": None,
                 "known_capacity": 0.7,
@@ -409,14 +409,14 @@ def test_vintage_capacity_uses_known_capacity_when_activity_is_blank() -> None:
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "unit_id": "boiler_lt_gas",
                 "commissioned_year": 2009,
                 "capacity_share": 0.5,
             },
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "unit_id": "boiler_lt_gas",
                 "cohort_id": "2",
                 "commissioned_year": 2010,
@@ -438,7 +438,7 @@ def test_vintage_capacity_skips_a_process_with_no_activity() -> None:
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "valid_from_year": 2009,
                 "valid_to_year": None,
                 "known_activity": None,
@@ -447,7 +447,7 @@ def test_vintage_capacity_skips_a_process_with_no_activity() -> None:
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "unit_id": "boiler_lt_gas",
                 "commissioned_year": 2009,
                 "capacity_share": 1.0,
@@ -463,7 +463,7 @@ def test_vintage_capacity_refuses_a_cohort_whose_process_is_not_valid_at_the_bas
         [
             {
                 "premise_id": "fx",
-                "process_id": "boiler_steam_hot_water",
+                "process_id": "process_hot_water_and_steam",
                 "valid_from_year": 2009,
                 "valid_to_year": None,
                 "known_activity": 0.1,
@@ -505,7 +505,7 @@ def test_a_blank_lifetime_arrives_as_pd_na_from_a_real_reference_table() -> None
 def _detail(valid_from_year: int, valid_to_year, known_activity: float = 0.1) -> dict:
     return {
         "premise_id": "fx",
-        "process_id": "boiler_steam_hot_water",
+        "process_id": "process_hot_water_and_steam",
         "valid_from_year": valid_from_year,
         "valid_to_year": valid_to_year,
         "known_activity": known_activity,
@@ -515,7 +515,7 @@ def _detail(valid_from_year: int, valid_to_year, known_activity: float = 0.1) ->
 def _child(valid_from_year: int, commissioned_year, share, cohort_id: str = "1") -> dict:
     return {
         "premise_id": "fx",
-        "process_id": "boiler_steam_hot_water",
+        "process_id": "process_hot_water_and_steam",
         "valid_from_year": valid_from_year,
         "cohort_id": cohort_id,
         "unit_id": "boiler_lt_gas",

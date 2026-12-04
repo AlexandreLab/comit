@@ -93,7 +93,7 @@ every CHP row's own `provenance`:
 | `Chemical Works` | `utilities_steam` | STM | `chp_gas_ccgt` | **0.690** |
 | `Distillery` | `distillation`, `coproduct_evaporation` | STM | `chp_gas_ccgt` | **0.235** |
 | `Distillery` (`grain_distillery`) | `cooking_conversion`, `continuous_distillation` | STM | `chp_gas_ccgt` | **0.235** |
-| `Food Processing Centre` | `boiler_steam_hot_water` | LTH **and** STM | `chp_gas_ccgt` | **0.235** |
+| `Food Processing Centre` | `process_hot_water_and_steam` | LTH **and** STM | `chp_gas_ccgt` | **0.235** |
 | `Industrial NEC`, `Works`, `Large industrial NEC` | `steam_hot_water` | STM | `chp_gas_ccgt` | **0.264** |
 | `Motor Vehicle Works` | `steam_hot_water` | STM | `chp_gas_ccgt` | **0.026** |
 | `Provender Mill` | `steam_conditioning` | STM | `chp_gas_ccgt` | **0.235** |
@@ -198,7 +198,7 @@ now excludes generators outright.
 The brief says to use `activity_process_energy_share.csv`'s vectors to pick the incumbent fuel
 unit. Its own example is the single-vector case, and that works. **For a multi-vector process it
 does not, and doing it naively is a real defect I hit and backed out of.** `energy_share` sums to
-1.00 *down the processes, per vector*: `Food Processing Centre` / `boiler_steam_hot_water` carries
+1.00 *down the processes, per vector*: `Food Processing Centre` / `process_hot_water_and_steam` carries
 `gas 0.62` and `oil 0.85`, which says "85% of this site's oil goes to the boiler", not "oil is 58%
 of this boiler's fuel". Renormalising the two gave the dairy **more oil than gas**, which is
 wrong. `Cement Works` / `kiln_pyroprocessing` carries six vectors at or near 1.00 and renormalised
@@ -374,7 +374,7 @@ none of its 270 ids; it has since been merged in and all three resolve there.
    `decarbonisation_options_library.csv`) would fix the base year and give the NRMM options
    something to displace.
 6. **Should the CHP share be applied to `LTH` as well as `STM`?** The brief says "the steam/LTH
-   duty", so I did both, which is why `Food Processing Centre` / `boiler_steam_hot_water` carries a
+   duty", so I did both, which is why `Food Processing Centre` / `process_hot_water_and_steam` carries a
    CHP on its `LTH` row as well as its `STM` row. The worked example puts that `LTH` duty at
    `boiler_lt_gas` 1.00. If `STM` alone is intended, four rows drop out.
 7. **The food-and-drink worked example's §1.12 will need updating, and so will §3.2 that depends

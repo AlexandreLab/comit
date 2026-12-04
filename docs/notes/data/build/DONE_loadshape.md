@@ -219,7 +219,7 @@ Every one of these is a class assignment, never a number.
    | Cement Works | `cement_grinding` | 0.90 | 1.25 |
    | Cement Works | `packing_dispatch` | 0.35 | 3.00 |
    | Cement Works | `site_services` | 1.00 | 1.00 |
-   | Food Processing Centre | `boiler_steam_hot_water` | 0.55 | 2.40 |
+   | Food Processing Centre | `process_hot_water_and_steam` | 0.55 | 2.40 |
    | Food Processing Centre | `direct_heating` | 1.00 | 1.10 |
    | Food Processing Centre | `refrigeration` | 1.00 | 1.00 |
    | Food Processing Centre | `machinery_motors` | 0.85 | 1.35 |

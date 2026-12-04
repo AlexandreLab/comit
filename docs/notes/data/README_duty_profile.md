@@ -119,8 +119,8 @@ row classifies its heat need; under D16 it yields no duty (see below).
 
 | `process_id` | `duty_family` | `carrier_id` | `grade_rank` | `duty_share` |
 |---|---|---|---|---|
-| `boiler_steam_hot_water` | `LTH` | `heat_60_100` | 2 | 0.46180 |
-| `boiler_steam_hot_water` | `STM` | `heat_100_150` | 3 | 0.53820 |
+| `process_hot_water_and_steam` | `LTH` | `heat_60_100` | 2 | 0.46180 |
+| `process_hot_water_and_steam` | `STM` | `heat_100_150` | 3 | 0.53820 |
 | `direct_heating` | `DRY` | `heat_lt60` | 1 | 0.261993 |
 | `direct_heating` | `DRY` | `heat_60_100` | 2 | 0.210859 |
 | `direct_heating` | `DRY` | `heat_100_150` | 3 | 0.263574 |

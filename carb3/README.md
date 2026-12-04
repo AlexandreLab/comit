@@ -136,8 +136,8 @@ duties whose demand exceeds what the incumbents able to serve them can deliver. 
 
 ```
 the incumbent plant cannot meet its duties in 2021, the start year, where C5 (no building in
-the start year) allows no new capacity: boiler_steam_hot_water on heat_100_150,
-boiler_steam_hot_water on heat_60_100, site_services on heat_60_100 need 0.150059 together,
+the start year) allows no new capacity: process_hot_water_and_steam on heat_100_150,
+process_hot_water_and_steam on heat_60_100, site_services on heat_60_100 need 0.150059 together,
 and the incumbents able to serve them (boiler_lt_gas, chp_gas_turbine, heat_pump_lt_air) can
 deliver 0.145043, short by 0.005015. ...
 ```

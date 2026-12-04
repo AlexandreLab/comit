@@ -16,7 +16,7 @@ The duty profile has six processes for this activity [CARB3_WE_FOOD] section 3.2
 
 | `process_id` | What it is physically | Temperature and band in the data | Duty family and carrier | Matches practice? |
 |---|---|---|---|---|
-| `boiler_steam_hot_water` | Steam and hot water for pasteurising, evaporators, spray dryers and CIP [DECC2015FD] p41; [ETSU_GPG209] section 2.1 | Two duties: LTH hot water and CIP at 80 °C, 46.2 percent, `heat_60_100`; STM evaporator steam at 120 °C, 53.8 percent, `heat_100_150` | LTH and STM, heat | Yes. Evaporator steam is the classic use [BREF_FDM2019] section 2.3.2.2.4 |
+| `process_hot_water_and_steam` | Steam and hot water for pasteurising, evaporators, spray dryers and CIP [DECC2015FD] p41; [ETSU_GPG209] section 2.1 | Two duties: LTH hot water and CIP at 80 °C, 46.2 percent, `heat_60_100`; STM evaporator steam at 120 °C, 53.8 percent, `heat_100_150` | LTH and STM, heat | Yes. Evaporator steam is the classic use [BREF_FDM2019] section 2.3.2.2.4 |
 | `direct_heating` | The spray dryer's hot air. Air heating is by steam, direct gas-fired heaters, or indirect fired heaters [BREF_FDM2019] section 5.2 | One once-through air heating from 10.3 °C intake to 200 °C, stored as four band segments (shares 0.262, 0.211, 0.264, 0.264) | DRY, heat | Delivery temperature is within the published range (section 3). The split is bookkeeping, see section 8 |
 | `refrigeration` | Chilled water and cold stores, running all year | `cooling_0_15` | REF, cooling | Yes. Milk is chilled, not frozen |
 | `machinery_motors` | Pumps, separators, homogenisers, conveyors | none | MOT, motive power | Yes [DECC2015FD] p41 |
@@ -37,12 +37,12 @@ When CHP heat cannot be used but power must be kept, packaged CHP carries a dump
 
 **Direct-fired dryer.** Spray dryer air is heated by steam, direct gas-fired heaters or indirect fired heaters [BREF_FDM2019] section 5.2. A UK powder dairy case study used steam-heated air at 90 °C for the static fluid bed and a gas-fired thermal fluid heater for the main air, after preheating the air to 55 °C from evaporator condensate and dryer outlet air [ETSU_GPG209] section 8.3. Published inlet temperatures: up to about 250 °C [BREF_FDM2019] section 5.2; 180 to 220 °C [MOEJES_IDS2016] Table A1; 200 °C at a modelled 23 t/h plant [ATKINS_ATE2011] section 2; up to 270 °C in the UK case [ETSU_GPG209] section 8.3. Outlet air is about 95 °C [BREF_FDM2019] section 5.2, 60 to 90 °C [MOEJES_IDS2016] introduction, or 75 °C [ATKINS_ATE2011] section 2.
 
-The data's plant for the worked dairy is: CHP and a gas boiler on `boiler_steam_hot_water`, a direct gas dryer on `direct_heating`, all on the gas connection G-01, with the electric chiller and motors on E-01 [CARB3_WE_FOOD] sections 1.5 and 1.5.1.
+The data's plant for the worked dairy is: CHP and a gas boiler on `process_hot_water_and_steam`, a direct gas dryer on `direct_heating`, all on the gas connection G-01, with the electric chiller and motors on E-01 [CARB3_WE_FOOD] sections 1.5 and 1.5.1.
 
 | Unit | Serves | Carrier in | Commissioned | Note |
 |---|---|---|---|---|
-| `chp_gas_turbine` | `boiler_steam_hot_water` | gas | 2011 | Base load, shares the header |
-| `boiler_lt_gas` | `boiler_steam_hot_water` | gas | 2016 | Top-up and stand-by |
+| `chp_gas_turbine` | `process_hot_water_and_steam` | gas | 2011 | Base load, shares the header |
+| `boiler_lt_gas` | `process_hot_water_and_steam` | gas | 2016 | Top-up and stand-by |
 | `dryer_direct_gas` | `direct_heating` | gas | 2019 | Own air heater, own burner |
 | `boiler_spc_gas` | `site_services` (space heat) | gas | 2011 | Separate from the steam header |
 
@@ -62,7 +62,7 @@ The data's plant for the worked dairy is: CHP and a gas boiler on `boiler_steam_
 | Within-shift peak factor, gas | 1.25 | [CARB3_WE_FOOD] section 1.8 |
 | Load factor, electricity | 0.56 | [CARB3_WE_FOOD] section 1.8 |
 | Load factor, gas | 0.66 | [CARB3_WE_FOOD] section 1.8 |
-| `boiler_steam_hot_water` peak to mean | 2.40, batch cyclic | [CARB3_WE_FOOD] section 1.10 |
+| `process_hot_water_and_steam` peak to mean | 2.40, batch cyclic | [CARB3_WE_FOOD] section 1.10 |
 | `direct_heating` peak to mean | 1.10, flat | [CARB3_WE_FOOD] section 1.10 |
 | `refrigeration`, `site_services` | 1.00, standing | [CARB3_WE_FOOD] section 1.10 |
 
@@ -72,8 +72,8 @@ The pattern is physically sensible: the dryer runs flat while the steam header, 
 
 | Process | Main unit | What happens when it is down | Backup normally kept |
 |---|---|---|---|
-| `boiler_steam_hot_water` | CHP | Boilers carry the heat. The CHP's electricity comes from the grid | The existing boilers stay as top-up and stand-by [BEIS_CHP2021] section 2.6. Whether they can carry the full steam load (N-1) is not sourced (section 9) |
-| `boiler_steam_hot_water` | Boiler | CHP heat plus any remaining boiler | Not sourced |
+| `process_hot_water_and_steam` | CHP | Boilers carry the heat. The CHP's electricity comes from the grid | The existing boilers stay as top-up and stand-by [BEIS_CHP2021] section 2.6. Whether they can carry the full steam load (N-1) is not sourced (section 9) |
+| `process_hot_water_and_steam` | Boiler | CHP heat plus any remaining boiler | Not sourced |
 | `direct_heating` | Spray dryer | The line stops. No source read describes a standby air heater | A site with several dryers has partial cover: the UK case had three [ETSU_GPG209] section 8.3 |
 | `refrigeration` | Chiller | Not sourced | Not sourced |
 | `machinery_motors`, `compressed_air` | Motors, compressors | Not sourced | Not sourced |
@@ -113,7 +113,7 @@ These points come from the `mvp-dairy` run (premise `mvp-dairy`, 2021 base year)
 
 **a. The dryer's four heat bands are one air stream.** `dryer_direct_gas` shows output on four bands in 2021: `heat_lt60` 0.0207, `heat_60_100` 0.0167, `heat_100_150` 0.0208 and `heat_150_400` 0.0208 PJ, total 0.0791. That is one stream of air heated once from 10.3 to 200 °C and split at the band edges for bookkeeping (note 20 item 71), using shares 0.262, 0.211, 0.264 and 0.264. In practice the lower segments can be served by exhaust preheat or a heat pump, as the sources above show ([ETSU_GPG209] section 8.3; [IEAHPT_A58_T2] section 2.1.3), and the optimiser may do the same. The model does not enforce the order of the segments, so it can serve an upper segment without the lower ones. Read the total, not the bands.
 
-**b. The CHP and boiler split is an input, not a result.** Both units serve `boiler_steam_hot_water`. Their 0.35 and 0.65 split is a synthetic `capacity_share` in `premise_process_unit.csv`, not an optimiser choice: CHP heat 0.046053 is 0.35 × 0.131579. The worked example's own gas back-solve uses a CHP heat of 0.033595 PJ, about 26 percent of 0.131579 [CARB3_WE_FOOD] section 5.1, so the two differ. Which heat band each unit serves is arbitrary: the CHP serves all of `heat_100_150` and the boiler serves both bands, which are equal-cost solutions, with the surplus at 100 to 150 °C cascading down to 60 to 100 °C. Read each unit's total only.
+**b. The CHP and boiler split is an input, not a result.** Both units serve `process_hot_water_and_steam`. Their 0.35 and 0.65 split is a synthetic `capacity_share` in `premise_process_unit.csv`, not an optimiser choice: CHP heat 0.046053 is 0.35 × 0.131579. The worked example's own gas back-solve uses a CHP heat of 0.033595 PJ, about 26 percent of 0.131579 [CARB3_WE_FOOD] section 5.1, so the two differ. Which heat band each unit serves is arbitrary: the CHP serves all of `heat_100_150` and the boiler serves both bands, which are equal-cost solutions, with the surplus at 100 to 150 °C cascading down to 60 to 100 °C. Read each unit's total only.
 
 **c. The model is annual.** CHP and boiler running together, and the boiler alone during CHP outages, both appear as one annual total per unit. The CHP's weeks of outage are in its availability factor, not in a time series.
 

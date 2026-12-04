@@ -645,7 +645,7 @@ PROCESS_FAMILIES = {
     "blast_furnace_ironmaking": [CHEMISTRY],
     "block_machine_pressing": ["MOT"],
     "bof_steelmaking": [CHEMISTRY],
-    "boiler_steam_hot_water": ["LTH", "STM"],
+    "process_hot_water_and_steam": ["LTH", "STM"],
     "brewhouse": ["STM", "MOT"],
     "brine_purification": ["MOT"],
     "brine_well_pumping": ["MOT"],
@@ -925,7 +925,7 @@ for _u, _md, _ms, _ey in [
     ("chp_hydrogen_ccgt", "0.03", "", "2035"),
     ("chp_biomass_st", "0.25", "", ""),
 ]:
-    _we(_u, "Food Processing Centre", "boiler_steam_hot_water", _md, _ms, _ey, _FD,
+    _we(_u, "Food Processing Centre", "process_hot_water_and_steam", _md, _ms, _ey, _FD,
         _FD_NOTE + " min_duty in PJ/yr.")
 _we("dryer_direct_gas", "Food Processing Centre", "direct_heating", "", "", "", _FD, _FD_NOTE)
 _we("dryer_electric", "Food Processing Centre", "direct_heating", "", "", "", _FD, _FD_NOTE)

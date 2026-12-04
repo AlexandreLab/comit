@@ -30,7 +30,7 @@ WORKED_EXAMPLES = [
     ("Cement Works", "cement_grinding", "throughput_following", "FALSE", "none"),
     ("Cement Works", "packing_dispatch", "intermittent", "FALSE", "none"),
     ("Cement Works", "site_services", "standing", "TRUE", "none"),
-    ("Food Processing Centre", "boiler_steam_hot_water", "batch_cyclic", "FALSE", "none"),
+    ("Food Processing Centre", "process_hot_water_and_steam", "batch_cyclic", "FALSE", "none"),
     ("Food Processing Centre", "direct_heating", "flat", "FALSE", "none"),
     ("Food Processing Centre", "refrigeration", "standing", "TRUE", "summer_weighted"),
     ("Food Processing Centre", "machinery_motors", "throughput_following", "FALSE", "none"),

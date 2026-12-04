@@ -140,7 +140,7 @@ From the site's Climate Change Agreement audit, 2024:
 
 | `process_id` | `valid_from_year` | `valid_to_year` | `connection_id` | `known_capacity` | `known_activity` | `confidence` |
 |---|---|---|---|---|---|---|
-| `boiler_steam_hot_water` | 2011 | — | `E-01` | — | — | high |
+| `process_hot_water_and_steam` | 2011 | — | `E-01` | — | — | high |
 | `direct_heating` | **2019** | — | `E-01` | **0.10000 PJ/yr** | 0.07905 PJ/yr (the §3.2 duty, its four band segments summed) | **high** |
 | `refrigeration` | 2016 | — | `E-01` | — | — | high |
 | `machinery_motors` | 2011 | — | `E-01` | — | — | medium |
@@ -167,12 +167,12 @@ From the same audit:
 
 | `process_id` | `valid_from_year` | `cohort_id` | `unit_id` | `commissioned_year` | `capacity_share` | `confidence` |
 |---|---|---|---|---|---|---|
-| `boiler_steam_hot_water` | 2011 | `1` | `chp_gas_turbine` | **2011** | — | high |
-| `boiler_steam_hot_water` | 2011 | `2` | `boiler_lt_gas` | **2016** | — | medium |
+| `process_hot_water_and_steam` | 2011 | `1` | `chp_gas_turbine` | **2011** | — | high |
+| `process_hot_water_and_steam` | 2011 | `2` | `boiler_lt_gas` | **2016** | — | medium |
 | `direct_heating` | 2019 | `1` | `dryer_direct_gas` | **2019** | — | high |
 
 **The audit names the plant of two processes, and that makes it known.** Under §3.10's
-precedence rule `A4` does not choose among candidates for `boiler_steam_hot_water` or
+precedence rule `A4` does not choose among candidates for `process_hot_water_and_steam` or
 `direct_heating`: the boiler house is a CHP plus a gas boiler, and the spray dryer is a direct
 gas dryer. For `direct_heating`, with a `known_capacity` on the parent (and `known_activity`, the duty it runs at), `A4` back-solves
 *utilisation* rather than capacity (§5.1). The other four processes have no rows, so their
@@ -286,7 +286,7 @@ failed.
 
 | `process_id` | `shape_class` | `duty_factor` | `peak_to_mean` | `seasonality` |
 |---|---|---|---|---|
-| `boiler_steam_hot_water` | batch_cyclic | 0.55 | 2.40 | none |
+| `process_hot_water_and_steam` | batch_cyclic | 0.55 | 2.40 | none |
 | `direct_heating` | flat | 1.00 | 1.10 | none |
 | `refrigeration` | **standing** | 1.00 | 1.00 | **summer_weighted** |
 | `machinery_motors` | throughput_following | 0.85 | 1.35 | none |
@@ -578,26 +578,26 @@ outside the LP.
 
 | `unit_id` | `process_id` | `min_duty` | `max_share` | `earliest_year` |
 |---|---|---|---|---|
-| `boiler_lt_gas` | `boiler_steam_hot_water` | — | — | — |
-| `boiler_lt_hydrogen` | `boiler_steam_hot_water` | — | — | 2035 |
-| `boiler_lt_biomass` | `boiler_steam_hot_water` | — | — | — |
-| `boiler_lt_lpg` | `boiler_steam_hot_water` | — | — | — |
-| `boiler_lt_coal` | `boiler_steam_hot_water` | — | **0.00** | — |
-| `resistance_heater_lt` | `boiler_steam_hot_water` | — | — | — |
-| `heat_pump_lt_air` | `boiler_steam_hot_water` | 0.01 PJ/yr | — | — |
-| `heat_pump_lt_reject` | `boiler_steam_hot_water` | 0.01 PJ/yr | — | — |
-| `heat_pump_ht` | `boiler_steam_hot_water` | 0.02 PJ/yr | — | 2030 |
-| `chp_gas_turbine` | `boiler_steam_hot_water` | **0.03 PJ/yr** | — | — |
-| `chp_hydrogen_ccgt` | `boiler_steam_hot_water` | **0.03 PJ/yr** | — | 2035 |
-| `chp_biomass_st` | `boiler_steam_hot_water` | **0.25 PJ/yr** | — | — |
+| `boiler_lt_gas` | `process_hot_water_and_steam` | — | — | — |
+| `boiler_lt_hydrogen` | `process_hot_water_and_steam` | — | — | 2035 |
+| `boiler_lt_biomass` | `process_hot_water_and_steam` | — | — | — |
+| `boiler_lt_lpg` | `process_hot_water_and_steam` | — | — | — |
+| `boiler_lt_coal` | `process_hot_water_and_steam` | — | **0.00** | — |
+| `resistance_heater_lt` | `process_hot_water_and_steam` | — | — | — |
+| `heat_pump_lt_air` | `process_hot_water_and_steam` | 0.01 PJ/yr | — | — |
+| `heat_pump_lt_reject` | `process_hot_water_and_steam` | 0.01 PJ/yr | — | — |
+| `heat_pump_ht` | `process_hot_water_and_steam` | 0.02 PJ/yr | — | 2030 |
+| `chp_gas_turbine` | `process_hot_water_and_steam` | **0.03 PJ/yr** | — | — |
+| `chp_hydrogen_ccgt` | `process_hot_water_and_steam` | **0.03 PJ/yr** | — | 2035 |
+| `chp_biomass_st` | `process_hot_water_and_steam` | **0.25 PJ/yr** | — | — |
 | `dryer_direct_gas` | `direct_heating` | — | — | — |
 | `dryer_direct_hydrogen` | `direct_heating` | — | — | — |
 | `dryer_electric` | `direct_heating` | — | — | — |
 | `chiller_electric` | `refrigeration` | — | — | — |
 | `motor_elec` | `machinery_motors`, `compressed_air`, `site_services` | — | — | — |
 | `economiser_flue_condensing` | `site_services` | — | — | — |
-| `recovery_engine_exhaust` | `boiler_steam_hot_water`, `site_services` | — | — | — |
-| `heat_pump_chiller_condenser` | `boiler_steam_hot_water`, `refrigeration`, `site_services` | — | — | — |
+| `recovery_engine_exhaust` | `process_hot_water_and_steam`, `site_services` | — | — | — |
+| `heat_pump_chiller_condenser` | `process_hot_water_and_steam`, `refrigeration`, `site_services` | — | — | — |
 | `pv_rooftop` | — | — | — | — |
 | `battery_2h` | — | — | — | — |
 
@@ -611,10 +611,10 @@ C9 (infrastructure availability) holds it, like every hydrogen unit, until hydro
 
 | `process_id` | `duty_family` | `unit_id` | `default_share` | `sizing_basis` | `evidence_tier` | `provenance` |
 |---|---|---|---|---|---|---|
-| `boiler_steam_hot_water` | `LTH` | `boiler_lt_gas` | **1.00** | duty_annual | derived | sector heat-demand study |
+| `process_hot_water_and_steam` | `LTH` | `boiler_lt_gas` | **1.00** | duty_annual | derived | sector heat-demand study |
 | `site_services` | `SPC` | `boiler_lt_gas` | **1.00** | duty_annual | assumed | — |
-| `boiler_steam_hot_water` | `STM` | **`chp_gas_turbine`** | **0.60** | duty_annual | **`sector_statistic`** | **DUKES Table 7 / CHPQA register** |
-| `boiler_steam_hot_water` | `STM` | `boiler_lt_gas` | **0.40** | duty_annual | derived | residual |
+| `process_hot_water_and_steam` | `STM` | **`chp_gas_turbine`** | **0.60** | duty_annual | **`sector_statistic`** | **DUKES Table 7 / CHPQA register** |
+| `process_hot_water_and_steam` | `STM` | `boiler_lt_gas` | **0.40** | duty_annual | derived | residual |
 | `direct_heating` | `DRY` | `dryer_direct_gas` | 1.00 | duty_annual | derived | sector heat-demand study |
 | `refrigeration` | `REF` | `chiller_electric` | 1.00 | duty_annual | assumed | — |
 | `machinery_motors` | `MOT` | `motor_elec` | 1.00 | duty_annual | assumed | — |
@@ -685,7 +685,7 @@ not consulted — although here the two coincide:
 ```
 process_evidence_tier = "site_known"
 process set, as at the base year 2024 =
-    { boiler_steam_hot_water, direct_heating, refrigeration,
+    { process_hot_water_and_steam, direct_heating, refrigeration,
       machinery_motors, compressed_air, site_services }
 ```
 
@@ -705,14 +705,14 @@ summing to 1.00 down the processes:
 
 | `vector` | `process_id` | `energy_share` | Premise PJ/yr |
 |---|---|---|---|
-| `gas` | `boiler_steam_hot_water` | **0.62** | **0.186000** |
+| `gas` | `process_hot_water_and_steam` | **0.62** | **0.186000** |
 | `gas` | `direct_heating` | **0.31** | **0.093000** |
 | `gas` | `site_services` | **0.07** | **0.021000** |
 | `electricity` | `machinery_motors` | **0.45** | **0.038759** |
 | `electricity` | `refrigeration` | **0.25** | **0.021533** |
 | `electricity` | `site_services` | **0.20** | **0.017226** |
 | `electricity` | `compressed_air` | **0.10** | **0.008613** |
-| `oil` | `boiler_steam_hot_water` | 0.85 | 0.000000 |
+| `oil` | `process_hot_water_and_steam` | 0.85 | 0.000000 |
 | `oil` | `site_services` | 0.15 | 0.000000 |
 
 Unlike the cement works, **every one of this activity's six register processes carries a
@@ -730,8 +730,8 @@ energy through the incumbent units of §1.5.1 and §1.12 and their coefficients:
 
 | `process_id` | `duty_family` | `carrier_id` | Grade | `duty_share` | Delivered PJ/yr | **Duty PJ/yr** |
 |---|---|---|---|---|---|---|
-| `boiler_steam_hot_water` | `LTH` — hot water and CIP, 80 °C | `heat_60_100` | **2** | 0.46180 | 0.085895 gas | **0.075587** |
-| `boiler_steam_hot_water` | `STM` — evaporator, 120 °C | `heat_100_150` | **3** | 0.53820 | 0.100105 gas | **0.055992** |
+| `process_hot_water_and_steam` | `LTH` — hot water and CIP, 80 °C | `heat_60_100` | **2** | 0.46180 | 0.085895 gas | **0.075587** |
+| `process_hot_water_and_steam` | `STM` — evaporator, 120 °C | `heat_100_150` | **3** | 0.53820 | 0.100105 gas | **0.055992** |
 | `direct_heating` | `DRY`: spray dryer air, 10.3 to 60 °C | `heat_lt60` | **1** | 0.261993 | 0.024365 gas | **0.020711** |
 | `direct_heating` | `DRY`: spray dryer air, 60 to 100 °C | `heat_60_100` | **2** | 0.210859 | 0.019610 gas | **0.016668** |
 | `direct_heating` | `DRY`: spray dryer air, 100 to 150 °C | `heat_100_150` | **3** | 0.263574 | 0.024512 gas | **0.020836** |
@@ -1019,7 +1019,7 @@ Tiers are tried in order and exactly one resolves:
 
 | Tier | Test at this premise | Resolves? |
 |---|---|---|
-| 1 — `site_known` | `premise_process_unit` (§1.5.1) names the CHP and the boiler for `boiler_steam_hot_water`, but gives no `capacity_share`, so the split between them is not stated | **no** |
+| 1 — `site_known` | `premise_process_unit` (§1.5.1) names the CHP and the boiler for `process_hot_water_and_steam`, but gives no `capacity_share`, so the split between them is not stated | **no** |
 | 2 — `carrier_bounded` | `premise_energy` gives a site total for `natural_gas`, but **three units** at this premise consume it | **no** — not determined by division |
 | 3 — `activity_default` | the activity-default mix applies, carried as an assumption | **yes** |
 
