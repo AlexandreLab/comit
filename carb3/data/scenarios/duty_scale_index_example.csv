@@ -1,0 +1,29 @@
+carb3_activity,premise_id,process_id,period,scale_index,provenance,confidence
+Cement Works,,,2021,1.00,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Cement Works,,,2025,1.00,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Cement Works,,,2030,0.95,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Cement Works,,,2035,0.90,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Cement Works,,,2040,0.90,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Cement Works,,,2045,0.85,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Cement Works,,,2050,0.85,synthetic - an illustrative decline in cement output; not a sourced projection,low
+Food Processing Centre,,,2021,1.00,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+Food Processing Centre,,,2025,1.02,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+Food Processing Centre,,,2030,1.04,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+Food Processing Centre,,,2035,1.06,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+Food Processing Centre,,,2040,1.08,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+Food Processing Centre,,,2045,1.10,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+Food Processing Centre,,,2050,1.10,synthetic - an illustrative rise in food and drink output; not a sourced projection,low
+,mvp-dairy,,2021,1.00,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,,2025,1.00,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,,2030,1.15,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,,2035,1.15,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,,2040,1.15,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,,2045,1.15,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,,2050,1.15,synthetic - an illustrative line extension at this site from 2030; overrides the activity series,low
+,mvp-dairy,refrigeration,2021,1.00,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low
+,mvp-dairy,refrigeration,2025,1.00,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low
+,mvp-dairy,refrigeration,2030,1.20,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low
+,mvp-dairy,refrigeration,2035,1.20,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low
+,mvp-dairy,refrigeration,2040,1.20,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low
+,mvp-dairy,refrigeration,2045,1.20,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low
+,mvp-dairy,refrigeration,2050,1.20,synthetic - an illustrative cold store extension from 2030; a standing process is scaled only by a row naming it,low

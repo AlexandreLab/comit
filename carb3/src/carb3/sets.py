@@ -7,6 +7,11 @@ table. A2 here reads those two tables to determine which duties each premise has
 carrier, at which ``grade_rank``. Only ``quantity`` is hand-written, taken from the worked
 examples. No premise energy allocation, no A3, no A4 back-solve, no D10 refinement ladder.
 
+**The duty scale index moves a duty from period to period** (§3.8.1,
+:func:`resolve_duty_scale`). The base year fixes each duty's size; ``duty_scale_index`` is a
+multiplier per period, stated for an activity or for one premise, and the most specific
+scope supplies the whole series. An empty table leaves every duty flat.
+
 **It reads a third table, and note 21 §3.3 omitted it.** The duty profile carries no mass
 carrier anywhere — 430 rows, 11 ``carrier_id`` values, neither ``cement`` nor ``clinker``
 among them — so a mass duty cannot come from it. §3.1.2 already says where it comes from:
@@ -94,6 +99,32 @@ class Duty:
     @property
     def key(self) -> DutyKey:
         return (self.premise_id, self.process_id, self.carrier_id)
+
+
+#: ``process_load_shape.shape_class`` of a process that runs whatever the plant makes (§3.13).
+STANDING_SHAPE: str = "standing"
+
+#: The duty scale index's resolution order (§3.8.1), most specific first, and the name each
+#: rung is reported under. ``none`` is the fifth: no row reaches the process and its duty is
+#: flat.
+SCALE_TIERS: tuple[str, ...] = ("premise_process", "premise", "activity_process", "activity")
+NO_SCALE_TIER: str = "none"
+
+#: How far the first period's index may sit from 1 before it is an error.
+SCALE_BASE_TOLERANCE: float = 1e-9
+
+
+@dataclass(frozen=True)
+class DutyScale:
+    """The duty scale index one process resolved to (§3.8.1).
+
+    ``index`` multiplies the base-year duty in each period. ``tier`` is the rung of
+    :data:`SCALE_TIERS` that supplied it, or :data:`NO_SCALE_TIER`.
+    """
+
+    tier: str
+    #: Multiplier by period year; 1.0 in the first period.
+    index: Mapping[int, float]
 
 
 @dataclass(frozen=True)
@@ -217,6 +248,133 @@ class ModelSets:
     #: ``heat_pump_ht``, which lifts that heat. Kept apart from ``supply``, which is D16 (the
     #: site boundary is a property of the carrier) supply only. See :func:`released_supply`.
     released: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    #: Process -> the duty scale index it resolved to (§3.8.1). Every process with a duty
+    #: has an entry; a process no row reaches carries :data:`NO_SCALE_TIER` and 1.0 throughout.
+    duty_scale: Mapping[str, DutyScale] = field(default_factory=dict)
+
+
+# ------------------------------------------------------------------- the duty scale index
+
+
+def _blank(value: object) -> bool:
+    return value is None or pd.isna(value) or not str(value).strip()
+
+
+def standing_processes(reference: ReferenceTables, carb3_activity: str) -> frozenset[str]:
+    """The activity's processes that ``process_load_shape`` classes ``standing`` (§3.13).
+
+    A process with no load-shape row is not standing: standing is the exception a row has to
+    state, so a missing row leaves the process following production.
+    """
+    shapes = reference.process_load_shape
+    rows = shapes[
+        (shapes["carb3_activity"] == carb3_activity)
+        & (shapes["shape_class"] == STANDING_SHAPE)
+    ]
+    return frozenset(str(process_id) for process_id in rows["process_id"].dropna())
+
+
+def resolve_duty_scale(
+    reference: ReferenceTables,
+    premise: PremiseTables,
+    periods: Sequence[int],
+    process_ids: Sequence[str],
+) -> dict[str, DutyScale]:
+    """The duty scale index each of ``process_ids`` resolves to at this premise (§3.8.1).
+
+    The first rung with rows wins, and it supplies the whole series:
+
+    1. the premise and the process;
+    2. the premise, any process;
+    3. the premise's activity and the process;
+    4. the activity, any process;
+    5. no row: 1.0 in every period.
+
+    **A row with a blank ``process_id`` does not reach a ``standing`` process.** A cold store
+    or a site's lighting runs whatever the plant makes (§3.13), so rungs 2 and 4 skip it and
+    only a row naming the process scales it.
+
+    **A scope is a whole series.** Every scope that reaches this premise (its own rows and
+    its activity's) must carry one row per period and no other, and 1.0 in the first period.
+    A scope stating some periods would otherwise be filled from a less specific rung without
+    saying so, and a first period off 1 would move the duty away from the base-year
+    measurement that sizes the incumbent plant, where C5 (no building in the start year)
+    allows nothing to be built to meet it. Shadowed scopes are checked too.
+
+    **A premise row must name a process of the premise.** A row naming a process the premise
+    does not run at the base year would be read by nothing; raising is what stops a
+    mistyped override passing as an applied one. :func:`derive_duties` adds the second half:
+    a premise row naming a process that derives no duty.
+    """
+    periods = tuple(int(period) for period in periods)
+    record = premise.premise_record.iloc[0]
+    premise_id = str(record["premise_id"])
+    activity = str(record["carb3_activity"])
+    known = {str(p) for p in _processes_at(premise, int(record["data_year"]))["process_id"]}
+
+    index = reference.duty_scale_index
+    rows = index[(index["premise_id"] == premise_id) | (index["carb3_activity"] == activity)]
+    series: dict[tuple[str, str], dict[int, float]] = {}
+    for row in rows.itertuples(index=False):
+        level = "activity" if _blank(row.premise_id) else "premise"
+        process_id = "" if _blank(row.process_id) else str(row.process_id)
+        series.setdefault((level, process_id), {})[int(row.period)] = float(row.scale_index)
+
+    for (level, process_id), values in sorted(series.items()):
+        scope = f"{premise_id if level == 'premise' else activity!r}" + (
+            f", process {process_id!r}" if process_id else ""
+        )
+        if level == "premise" and process_id and process_id not in known:
+            raise ResolutionError(
+                f"duty_scale_unknown_process: {premise_id}: duty_scale_index names process "
+                f"{process_id!r}, which the premise does not run at the base year (§3.8.1)"
+            )
+        missing = [period for period in periods if period not in values]
+        extra = sorted(set(values) - set(periods))
+        if missing or extra:
+            raise ResolutionError(
+                f"duty_scale_incomplete: {premise_id}: duty_scale_index scope {scope} must "
+                "carry one row per period"
+                + (f"; missing {', '.join(map(str, missing))}" if missing else "")
+                + (f"; not a period: {', '.join(map(str, extra))}" if extra else "")
+                + " (§3.8.1)"
+            )
+        if abs(values[periods[0]] - 1.0) > SCALE_BASE_TOLERANCE:
+            raise ResolutionError(
+                f"duty_scale_base: {premise_id}: duty_scale_index scope {scope} is "
+                f"{values[periods[0]]:g} at {periods[0]}, the first period; it must be 1, "
+                "because the base-year duty sizes the incumbent plant and C5 (no building in "
+                "the start year) allows no more to be built (§3.8.1)"
+            )
+
+    standing = standing_processes(reference, activity)
+    flat = {period: 1.0 for period in periods}
+    resolved: dict[str, DutyScale] = {}
+    for process_id in process_ids:
+        candidates = (
+            ("premise", process_id),
+            None if process_id in standing else ("premise", ""),
+            ("activity", process_id),
+            None if process_id in standing else ("activity", ""),
+        )
+        resolved[process_id] = DutyScale(NO_SCALE_TIER, flat)
+        for tier, key in zip(SCALE_TIERS, candidates, strict=True):
+            if key is not None and key in series:
+                resolved[process_id] = DutyScale(
+                    tier, {period: series[key][period] for period in periods}
+                )
+                break
+    return resolved
+
+
+def _unread_premise_scale_rows(
+    reference: ReferenceTables, premise_id: str, dutied: set[str]
+) -> list[str]:
+    """Processes a premise row of the index names that derive no duty at the premise."""
+    index = reference.duty_scale_index
+    rows = index[index["premise_id"] == premise_id]
+    named = {str(p) for p in rows["process_id"].dropna() if str(p).strip()}
+    return sorted(named - dutied)
 
 
 # ------------------------------------------------------------------- the minimal A2
@@ -353,8 +511,9 @@ def derive_duties(
     row's ``carrier_id`` at that row's ``grade_rank``, and its quantity is the premise's
     ``known_activity`` for the process split by the row's ``duty_share``, which is the
     arithmetic §3.3 defines for a share ("share of this process's energy that is this
-    duty"). Nothing else about the magnitude is derived: it is flat across ``periods``,
-    because this slice models no demand growth.
+    duty"). That is the base-year magnitude. Each period's quantity is that magnitude times
+    the duty scale index the process resolves to (§3.8.1, :func:`resolve_duty_scale`), which
+    is 1.0 throughout where no row reaches the process, so the duty is then flat.
 
     **D16 (the site boundary on the carrier) removes the premise-level row, not the
     process.** A duty exists where the carrier is a service carrier — an ``intermediate``
@@ -401,6 +560,10 @@ def derive_duties(
             f"{premise_id}: no premise_process_detail row valid at data_year {data_year} "
             f"(§3.10, reason no_process_valid_in_base_year)"
         )
+
+    scale = resolve_duty_scale(
+        reference, premise, periods, [str(p) for p in processes["process_id"]]
+    )
 
     duties: dict[DutyKey, Duty] = {}
     for _, process in processes.iterrows():
@@ -450,7 +613,9 @@ def derive_duties(
                 process_id=process_id,
                 carrier_id=carrier_id,
                 grade_rank=grade_rank,
-                quantity={period: quantity for period in periods},
+                quantity={
+                    period: quantity * scale[process_id].index[period] for period in periods
+                },
             )
             if duty.key in duties:
                 raise DutyDerivationError(
@@ -459,13 +624,24 @@ def derive_duties(
                 )
             duties[duty.key] = duty
 
-    for duty in _throughput_duties(reference, premise, processes, activity, periods):
+    for duty in _throughput_duties(reference, premise, processes, activity, periods, scale):
         if duty.key in duties:
             raise DutyDerivationError(
                 f"{premise_id}: throughput duty {duty.key} collides with a duty the duty "
                 "profile already stated; one process cannot state the same duty twice"
             )
         duties[duty.key] = duty
+
+    unread = _unread_premise_scale_rows(
+        reference, premise_id, {duty.process_id for duty in duties.values()}
+    )
+    if unread:
+        raise ResolutionError(
+            f"duty_scale_no_duty: {premise_id}: duty_scale_index names "
+            f"{', '.join(repr(p) for p in unread)}, which derives no duty here, so the row "
+            "would scale nothing. A process making an internal product follows the duty that "
+            "draws it through C8 (carrier balance); scale that duty instead (§3.8.1, §3.9)"
+        )
 
     return tuple(duties.values())
 
@@ -476,8 +652,13 @@ def _throughput_duties(
     processes: pd.DataFrame,
     activity: str,
     periods: Sequence[int],
+    scale: Mapping[str, DutyScale] | None = None,
 ) -> tuple[Duty, ...]:
     """The §3.1.2 product duties: one per base-year throughput row on an exportable product.
+
+    ``scale`` is :func:`resolve_duty_scale`'s answer. A product duty takes the index of the
+    process that makes it, so a cement works' 1.13 Mt/yr follows ``cement_grinding``'s
+    series and the clinker behind it follows through C8 (carrier balance).
 
     "A row is a duty or it is evidence, and ``may_export`` decides which (D16)." An
     exportable product becomes a C1 (duty satisfaction) duty at the stated quantity, in
@@ -541,7 +722,11 @@ def _throughput_duties(
                 # A product carrier is not gradeable, so C10 (the grade cascade) has
                 # nothing to say about it and _serves falls back to the carrier test.
                 grade_rank=None,
-                quantity={period: quantity for period in periods},
+                quantity={
+                    period: quantity
+                    * (scale[maker_of[carrier_id]].index[period] if scale else 1.0)
+                    for period in periods
+                },
             )
         )
     return tuple(derived)
@@ -1311,6 +1496,9 @@ def build_sets(
         dutied_carriers=frozenset(duty.carrier_id for duty in duties),
     )
     windows, refused = export_windows(reference, premise, periods)
+    duty_scale = resolve_duty_scale(
+        reference, premise, periods, sorted({duty.process_id for duty in duties})
+    )
     sets = ModelSets(
         periods=periods,
         duties=duties,
@@ -1326,6 +1514,7 @@ def build_sets(
         export_windows=windows,
         export_refused=refused,
         eligibility_dropped=tuple(dict.fromkeys((*eligibility_dropped, *supply_dropped))),
+        duty_scale=duty_scale,
     )
     return replace(sets, released=released_supply(reference, sets))
 

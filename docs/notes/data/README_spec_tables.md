@@ -34,6 +34,7 @@ the spec calls `activity_process_energy_share`.
 | `process_load_shape.csv` | §3.13 `process_load_shape` | 370 | lane `loadshape` | `build/DONE_loadshape.md` |
 | `scenario_parameters.csv` | §3.8 `scenario_parameters` | 155 | lane `carriers` | `build/DONE_carriers.md` |
 | `infrastructure_scenario.csv` | §3.7 `infrastructure_scenario` | 189 | lane `carriers` | same |
+| `duty_scale_index.csv` | §3.8.1 `duty_scale_index` | 0 | added 2026-12-04 with its header and no rows: no output projection has been sourced, and an empty table leaves every duty flat. A synthetic example that exercises all four resolution rungs is at `carb3/data/scenarios/duty_scale_index_example.csv` | spec §3.8.1; `check_duty_scale_index` in `validate_carb3_data.py` |
 | `activity_default_unit.csv` | §3.16 `activity_default_unit` | 564 | lane `default_unit`; `generic_process_elec` and `chiller_electric` added at every `site_services` on 2026-10-02 (note 20 item 72) | `build/DONE_default_unit.md` |
 
 `references.csv` grew from 270 to 345 entries; every `[REF_ID]` in every `provenance` and

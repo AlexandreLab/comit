@@ -379,7 +379,7 @@ def check_band_coverage(prof: list[dict]) -> Result:
 SPEC_COLUMNS = {
     "carrier.csv": [
         "carrier_id", "carrier_name", "carrier_kind", "is_gradeable", "grade_family",
-        "grade_rank", "grade_label", "is_indirect", "emission_factor_source", "biogenic_fraction",
+        "grade_rank", "grade_label", "is_indirect", "biogenic_fraction",
         "carbon_charge", "denominator_kind", "may_dispose", "may_import", "may_export",
         "vector", "comit_commodity", "provenance",
     ],
@@ -396,7 +396,7 @@ SPEC_COLUMNS = {
         "unit_id", "unit_name", "unit_class", "spine", "duty_family", "process_id",
         "fuel_carrier_id", "grade_out", "grade_in_max", "capex", "fixed_opex", "lifetime",
         "availability_factor", "capacity_to_activity_factor", "area_per_capacity",
-        "min_viable_scale", "load_shape_override", "is_hybrid",
+        "min_viable_scale", "load_shape_override",
         "draws_ambient", "provenance", "confidence", "provenance_ref",
     ],
     "unit_abatement_host.csv": [
@@ -423,8 +423,8 @@ SPEC_COLUMNS = {
         "unit_id", "fuel_carrier_id", "reason", "notes",
     ],
     "process_load_shape.csv": [
-        "carb3_activity", "shape_id", "process_id", "shape_class", "duty_factor",
-        "peak_to_mean", "runs_when_idle", "seasonality", "provenance", "confidence",
+        "carb3_activity", "process_id", "shape_class", "duty_factor",
+        "peak_to_mean", "seasonality", "provenance", "confidence",
     ],
     "scenario_parameters.csv": [
         "parameter_id", "carrier_id", "period", "value", "unit", "provenance", "confidence",
@@ -491,8 +491,7 @@ SPEC_ENUMS = {
 BOOL_COLUMNS = {
     ("carrier.csv", "is_gradeable"), ("carrier.csv", "is_indirect"),
     ("carrier.csv", "may_dispose"), ("carrier.csv", "may_import"),
-    ("carrier.csv", "may_export"), ("unit.csv", "is_hybrid"), ("unit.csv", "draws_ambient"),
-    ("process_load_shape.csv", "runs_when_idle"),
+    ("carrier.csv", "may_export"), ("unit.csv", "draws_ambient"),
     ("infrastructure_scenario.csv", "available"),
     ("decarbonisation_options_library.csv", "route_change"),
 }
@@ -589,8 +588,6 @@ def check_carrier(car: list[dict]) -> Result:
         want = "TRUE" if kind in {"intermediate", "emission"} else "FALSE"
         if row["may_dispose"] != want:
             r.fail(f"{cid}: may_dispose should be {want} for kind {kind}")
-        if kind == "primary" and not row["emission_factor_source"].strip():
-            r.fail(f"{cid}: primary carrier without emission_factor_source")
         b = _f(row["biogenic_fraction"])
         if b is not None and not 0 <= b <= 1:
             r.fail(f"{cid}: biogenic_fraction {b} outside [0,1]")
@@ -1352,7 +1349,7 @@ def check_units(unit: list[dict], io: list[dict], bom: list[dict], car: list[dic
         if row["spine"] == "chemistry" and row["process_id"].strip() \
                 and row["process_id"] not in reg_procs:
             r.fail(f"{u}: process_id {row['process_id']!r} not in register")
-        if row["is_hybrid"] == "TRUE":
+        if row["unit_class"] == "hybrid":
             hybrids.add(u)
         for col in ("capex", "fixed_opex", "availability_factor"):
             v = _f(row[col])
@@ -1870,8 +1867,8 @@ def check_lineage(lin: list[dict], unit: list[dict], car: list[dict]) -> Result:
 
 
 def check_load_shape(shape: list[dict], reg: list[dict]) -> Result:
-    """§3.13: one row per (activity, process); standing iff runs_when_idle."""
-    r = Result("load shape: one row per process, standing rule")
+    """§3.13: one row per (activity, process), factors in range."""
+    r = Result("load shape: one row per process, factors in range")
     reg_ap = {(x["carb3_activity"], x["process_id"]) for x in reg}
     seen: set[tuple] = set()
     for i, row in enumerate(shape, start=2):
@@ -1881,9 +1878,6 @@ def check_load_shape(shape: list[dict], reg: list[dict]) -> Result:
         if k in seen:
             r.fail(f"row {i}: duplicate {k}")
         seen.add(k)
-        standing = row["shape_class"] == "standing"
-        if standing != (row["runs_when_idle"] == "TRUE"):
-            r.fail(f"row {i}: {row['shape_id']} standing/runs_when_idle disagree")
         df, pm = _f(row["duty_factor"]), _f(row["peak_to_mean"])
         if df is not None and not 0 < df <= 1:
             r.fail(f"row {i}: duty_factor {df} outside (0,1]")
@@ -1918,6 +1912,75 @@ def check_scenario(sp: list[dict], infra: list[dict], car: list[dict]) -> Result
             r.fail(f"infrastructure_scenario row {i}: duplicate {k}")
         keys.add(k)
     r.note = f"{len(sp)} parameter rows, {len(infra)} infrastructure rows"
+    return r
+
+
+DUTY_SCALE_COLUMNS = [
+    "carb3_activity", "premise_id", "process_id", "period", "scale_index",
+    "provenance", "confidence",
+]
+
+
+def check_duty_scale_index(reg: list[dict], sp: list[dict]) -> Result:
+    """BLOCKING. Spec §3.8.1, the duty scale index, and V38 (the duty scale index resolves
+    to one whole series) legs (a) to (c).
+
+    The table is read here and not through SPEC_COLUMNS because it ships with a header and
+    no rows, and an empty table has no first row to take its columns from. (a) each row
+    sets exactly one of `carb3_activity` and `premise_id`, an activity resolves against the
+    register, alone or with its `process_id`, and `scale_index` is present and not negative;
+    (b) no key repeats, and each scope carries one row for every period of
+    `scenario_parameters` and no other; (c) each scope is 1 in the first period. A premise
+    row is checked for shape only: no premise table lives under this directory.
+
+    `carb3.load._check_duty_scale_index` and `carb3.sets.resolve_duty_scale` apply the same
+    rules at run time, the second against the premise a row names.
+    """
+    r = Result("duty scale index: one scope per row, whole series, 1 in the first period")
+    path = DATA / "duty_scale_index.csv"
+    try:
+        with path.open(newline="", encoding="utf-8") as fh:
+            reader = csv.DictReader(fh)
+            header = list(reader.fieldnames or [])
+            rows = list(reader)
+    except FileNotFoundError:
+        r.fail(f"duty_scale_index.csv: not found in {DATA}")
+        return r
+    if header != DUTY_SCALE_COLUMNS:
+        r.fail(f"duty_scale_index.csv: columns differ, expected {DUTY_SCALE_COLUMNS}")
+        return r
+    periods = sorted({row["period"].strip() for row in sp if row["period"].strip()})
+    activities = {x["carb3_activity"] for x in reg}
+    reg_ap = {(x["carb3_activity"], x["process_id"]) for x in reg}
+    scopes: dict[tuple, dict[str, float]] = defaultdict(dict)
+    for i, row in enumerate(rows, start=2):
+        activity, premise = row["carb3_activity"].strip(), row["premise_id"].strip()
+        process, period = row["process_id"].strip(), row["period"].strip()
+        if bool(activity) == bool(premise):
+            r.fail(f"row {i}: set exactly one of carb3_activity and premise_id")
+            continue
+        if activity and activity not in activities:
+            r.fail(f"row {i}: carb3_activity {activity!r} not in register")
+        if activity and process and (activity, process) not in reg_ap:
+            r.fail(f"row {i}: {process!r} is not a process of {activity!r}")
+        value = _f(row["scale_index"])
+        if value is None or value < 0:
+            r.fail(f"row {i}: scale_index must be present and >= 0")
+            continue
+        scope = (activity, premise, process)
+        if period in scopes[scope]:
+            r.fail(f"row {i}: duplicate {scope + (period,)}")
+        scopes[scope][period] = value
+    for scope, values in sorted(scopes.items()):
+        missing = [p for p in periods if p not in values]
+        extra = sorted(set(values) - set(periods))
+        if missing or extra:
+            r.fail(f"{scope}: one row per period needed (missing={missing}, "
+                   f"not a period={extra})")
+        elif abs(values[periods[0]] - 1.0) > 1e-9:
+            r.fail(f"{scope}: scale_index is {values[periods[0]]:g} at {periods[0]}, "
+                   "the first period; it must be 1")
+    r.note = f"{len(rows)} rows in {len(scopes)} scopes; an empty table leaves duties flat"
     return r
 
 
@@ -2156,6 +2219,7 @@ def run() -> tuple[list[Result], dict[str, list[dict]]]:
         check_load_shape(tables["process_load_shape.csv"], reg),
         check_scenario(tables["scenario_parameters.csv"],
                        tables["infrastructure_scenario.csv"], car),
+        check_duty_scale_index(reg, tables["scenario_parameters.csv"]),
     ]
     if "activity_default_unit.csv" in tables:
         results.append(check_default_unit(tables["activity_default_unit.csv"], duty,

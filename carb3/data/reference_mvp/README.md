@@ -20,7 +20,7 @@ results agree.
 
 ## What it holds
 
-The nine tables `carb3.load.REFERENCE_SCHEMA` reads, same header and column order as the
+The eleven tables `carb3.load.REFERENCE_SCHEMA` reads, same header and column order as the
 source, rows in source order, row text untouched (numbers are not reformatted). The three
 premises (`mvp-minimal`, `mvp-dairy`, `mvp-cement`) sit at activities
 `Cement Works`, `Food Processing Centre` and clusters `humber`, `mersey`.
@@ -36,6 +36,8 @@ premises (`mvp-minimal`, `mvp-dairy`, `mvp-cement`) sit at activities
 - `carrier`: every carrier a kept row names: `unit_input_output.carrier_id`, `unit.fuel_carrier_id`, the duty profile's `carrier_id`, the premise connection, energy and throughput carriers, and an `infrastructure_scenario.carrier` that is also a carrier id (`hydrogen`).
 - `scenario_parameters`: rows whose `carrier_id` is a kept carrier, plus rows with a blank `carrier_id` (global: `carbon_price`, `discount_rate`).
 - `infrastructure_scenario`: every row of the premises' clusters (`cluster_id` of `premise_record`).
+- `process_load_shape`: rows whose `carb3_activity` is one of the premises' activities.
+- `duty_scale_index`: rows whose `carb3_activity` is one of the premises' activities, and rows whose `premise_id` is one of the premises.
 
 ## Row counts
 
@@ -50,6 +52,8 @@ premises (`mvp-minimal`, `mvp-dairy`, `mvp-cement`) sit at activities
 | `activity_process_duty_profile` | 538 | 24 |
 | `activity_process_register` | 375 | 15 |
 | `infrastructure_scenario` | 189 | 42 |
+| `process_load_shape` | 370 | 15 |
+| `duty_scale_index` | 0 | 0 |
 
 ## What a subset changes
 

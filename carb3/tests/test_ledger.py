@@ -19,7 +19,7 @@ from carb3.load import AdmissionScreen, UnitDrop
 from carb3.sets import EligibilityDrop
 
 
-def test_ledger_carries_the_seven_output_tables() -> None:
+def test_ledger_carries_the_eight_output_tables() -> None:
     fields = {f.name for f in dataclasses.fields(ledger.Ledger)}
     assert fields == {
         "cost_by_term",
@@ -29,6 +29,7 @@ def test_ledger_carries_the_seven_output_tables() -> None:
         "disposal",
         "unit_flow",
         "capture_by_host",
+        "duty",
     }
     assert set(ledger.LEDGER_TABLES) == fields
 

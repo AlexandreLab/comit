@@ -284,17 +284,17 @@ failed.
 
 ### 1.10 `process_load_shape` (§3.13)
 
-| `process_id` | `shape_class` | `duty_factor` | `peak_to_mean` | `runs_when_idle` | `seasonality` |
-|---|---|---|---|---|---|
-| `boiler_steam_hot_water` | batch_cyclic | 0.55 | 2.40 | false | none |
-| `direct_heating` | flat | 1.00 | 1.10 | false | none |
-| `refrigeration` | **standing** | 1.00 | 1.00 | **true** | **summer_weighted** |
-| `machinery_motors` | throughput_following | 0.85 | 1.35 | false | none |
-| `compressed_air` | throughput_following | 0.80 | 1.45 | false | none |
-| `site_services` | **standing** | 1.00 | 1.00 | **true** | none |
+| `process_id` | `shape_class` | `duty_factor` | `peak_to_mean` | `seasonality` |
+|---|---|---|---|---|
+| `boiler_steam_hot_water` | batch_cyclic | 0.55 | 2.40 | none |
+| `direct_heating` | flat | 1.00 | 1.10 | none |
+| `refrigeration` | **standing** | 1.00 | 1.00 | **summer_weighted** |
+| `machinery_motors` | throughput_following | 0.85 | 1.35 | none |
+| `compressed_air` | throughput_following | 0.80 | 1.45 | none |
+| `site_services` | **standing** | 1.00 | 1.00 | none |
 
-§3.13's rule holds: the two `standing` rows carry `runs_when_idle = true` and every other row
-false. That distinction is what makes this site's peak differ from its energy — the cold store
+§3.13's rule holds: the two `standing` rows draw power outside the site's operating hours and
+every other row does not. That distinction is what makes this site's peak differ from its energy — the cold store
 runs through both shutdown weeks and the evaporator does not — and it is why the within-shift
 peak factor of §1.8 is 1.47 rather than something closer to 1.
 
@@ -368,8 +368,8 @@ switch can touch, this site's entire footprint is combustion and disappears when
 does.
 
 **`solid_biomass` is not a zero-factor fuel, and saying so is the point.** It carries
-`biogenic_fraction` **1** and an `emission_factor_source` naming the `scenario_parameters`
-series that holds the factor itself; that series is **97.22 kt/PJ gross** in every period
+`biogenic_fraction` **1**, and its factor is the `scenario_parameters` series
+`ef_solid_biomass`; that series is **97.22 kt/PJ gross** in every period
 (§6.3). So A6 (the problem builder) derives a fossil coefficient against
 97.22 × (1 − 1) = 0.0 and a biogenic one against 97.22 × 1 = **97.22 kt/PJ**. Biogenic CO₂ is
 part of what this site would emit, and it is derived, balanced and reported as a quantity; what

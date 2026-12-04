@@ -40,6 +40,7 @@ from carb3.load import (
     screen_units,
 )
 from carb3.sets import (
+    NO_SCALE_TIER,
     ModelSets,
     build_sets,
     diagnose_start_year_shortfall,
@@ -127,6 +128,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "override the co2_transport_tariff series with one flat value in GBP per "
             "tonne CO2, for the sensitivity its own provenance asks for. Nothing under "
             "the reference root is written and the override is printed in the report"
+        ),
+    )
+    parser.add_argument(
+        "--duty-scale-index",
+        type=Path,
+        default=None,
+        metavar="CSV",
+        help=(
+            "read the duty scale index (spec §3.8.1) from this file instead of "
+            "duty_scale_index.csv under the reference root, to run another output scenario. "
+            "Nothing under the reference root is written"
         ),
     )
     parser.add_argument(
@@ -240,7 +252,9 @@ def run_premise(
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    reference = load_reference_tables(args.reference_root)
+    reference = load_reference_tables(
+        args.reference_root, duty_scale_index=args.duty_scale_index
+    )
     screen = screen_units(reference, PERIOD_YEARS)
     # `build` reads the same row to check the axis it is handed, and refuses an axis
     # discounted at a rate other than this one, so reading it through build's own accessor
@@ -256,6 +270,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"periods          {', '.join(str(year) for year in axis.years)}")
     print(f"spans (years)    {', '.join(str(span) for span in axis.spans)}")
     print(f"discount rate    {rate}")
+    index_path = args.duty_scale_index or args.reference_root / "duty_scale_index.csv"
+    print(f"duty scale index {index_path} ({len(reference.duty_scale_index)} rows)")
     if args.co2_tariff is not None:
         print(
             f"co2 tariff       OVERRIDDEN to £{args.co2_tariff:,.2f}/t flat "
@@ -426,6 +442,18 @@ def _print_premise(run: PremiseRun) -> None:
                 f"{next(iter(duty.quantity.values())):>10.6f}  "
                 f"|U_q|={len(eligible)}"
             )
+        scaled = {
+            process_id: scale
+            for process_id, scale in sorted(run.sets.duty_scale.items())
+            if scale.tier != NO_SCALE_TIER
+        }
+        if scaled:
+            years = "  ".join(f"{year:>6}" for year in run.sets.periods)
+            print("  duty scale index (§3.8.1); the duties above are the first period's")
+            print(f"    {'process':<26} {'tier':<16} {years}")
+            for process_id, scale in scaled.items():
+                values = "  ".join(f"{scale.index[year]:>6.3f}" for year in run.sets.periods)
+                print(f"    {process_id:<26} {scale.tier:<16} {values}")
         for carrier_id, units in sorted(run.sets.supply.items()):
             print(
                 f"  supply, no duty row (§3.9): {carrier_id} <- "
