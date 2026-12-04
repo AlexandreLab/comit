@@ -1,0 +1,15 @@
+# Source: OS Open Linked Identifiers: BLPU UPRN to TopographicArea TOID. See docs/02_open_data_inventory.md.
+name = "OS Open Linked Identifiers: BLPU UPRN to TopographicArea TOID"
+publisher = "Ordnance Survey"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://docs.os.uk/os-downloads/identifiers/os-open-linked-identifiers"
+method = "os_downloads"
+product = "LIDS"
+format = "CSV"
+areas = [
+    "GB",
+]
+file_contains = "BLPU-UPRN-TopographicArea-TOID-5"
+notes = "About 850 MB zipped. The open UPRN-to-building link. OS product pages say 'free to use for everyone'; OS OpenData is OGL in practice (check the product docs)."
+vintage = "auto"

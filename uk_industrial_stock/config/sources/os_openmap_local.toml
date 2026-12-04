@@ -1,0 +1,17 @@
+# Source: OS OpenMap - Local. See docs/02_open_data_inventory.md.
+name = "OS OpenMap - Local"
+publisher = "Ordnance Survey"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.ordnancesurvey.co.uk/products/os-open-map-local"
+method = "os_downloads"
+product = "OpenMapLocal"
+format = "GeoPackage"
+areas = [
+    "SE",
+    "TA",
+    "SK",
+    "TF",
+]
+notes = "Building layer for gap filling and OSM completeness. OS product pages say 'free to use for everyone'; OS OpenData is OGL in practice (check the product docs)."
+vintage = "auto"

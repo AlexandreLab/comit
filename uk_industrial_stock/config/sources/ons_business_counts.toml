@@ -1,0 +1,9 @@
+# Source: ONS UK Business Counts, local units by industry. See docs/02_open_data_inventory.md.
+name = "ONS UK Business Counts, local units by industry"
+publisher = "ONS via Nomis"
+licence = "Nomis terms (licence to confirm, milestone 0)"
+tier = "open"
+url = "https://nmweb.dur.ac.uk/datasets/idbrlu"
+method = "manual"
+notes = "Local units by 5-digit SIC and size band, MSOA level; the area activity prior (task 14)."
+vintage = "auto"

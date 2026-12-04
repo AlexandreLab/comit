@@ -1,0 +1,9 @@
+# Source: VOA rating list 2023: list entries and summary valuations. See docs/02_open_data_inventory.md.
+name = "VOA rating list 2023: list entries and summary valuations"
+publisher = "Valuation Office Agency"
+licence = "VOA restricted terms: 'An open government licence does not apply'"
+tier = "restricted"
+url = "https://voaratinglists.blob.core.windows.net/html/rlidata.htm"
+method = "manual"
+notes = "Human 1: accept the terms, download the list entries, summary valuations and the specification PDF. Loaded only by the full build (eng review D6)."
+vintage = "auto"

@@ -1,0 +1,9 @@
+# Source: FSA Food Hygiene Rating Scheme open data. See docs/02_open_data_inventory.md.
+name = "FSA Food Hygiene Rating Scheme open data"
+publisher = "Food Standards Agency"
+licence = "FSA open data terms (data.gov.uk lists OGL)"
+tier = "open"
+url = "https://ratings.food.gov.uk/open-data"
+method = "manual"
+notes = "Per local authority files; the records lane fixes the download route (task 9)."
+vintage = "auto"

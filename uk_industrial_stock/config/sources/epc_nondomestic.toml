@@ -1,0 +1,9 @@
+# Source: Non-domestic EPC and DEC register. See docs/02_open_data_inventory.md.
+name = "Non-domestic EPC and DEC register"
+publisher = "MHCLG"
+licence = "OGL-3.0 except where otherwise stated; address field terms pending (Human 5)"
+tier = "open"
+url = "https://get-energy-performance-data.communities.gov.uk/"
+method = "manual"
+notes = "Human 2: download for the two pilot authorities (GOV.UK One Login). Human 5: if the address fields are not open, the EPC address bridge runs in the full build only."
+vintage = "auto"

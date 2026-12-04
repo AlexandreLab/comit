@@ -1,0 +1,14 @@
+# Source: OS Open UPRN. See docs/02_open_data_inventory.md.
+name = "OS Open UPRN"
+publisher = "Ordnance Survey"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.ordnancesurvey.co.uk/products/os-open-uprn"
+method = "os_downloads"
+product = "OpenUPRN"
+format = "CSV"
+areas = [
+    "GB",
+]
+notes = "About 620 MB zipped (October 2026 listing). Points only, no address. OS product pages say 'free to use for everyone'; OS OpenData is OGL in practice (check the product docs)."
+vintage = "auto"

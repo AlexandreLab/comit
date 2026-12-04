@@ -1,0 +1,9 @@
+# Source: NAEI point sources, 2023. See docs/02_open_data_inventory.md.
+name = "NAEI point sources, 2023"
+publisher = "DESNZ / NAEI"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://naei.energysecurity.gov.uk/data/maps/emissions-point-sources"
+method = "manual"
+notes = "NAEIPointsSources_2023.xlsx."
+vintage = "auto"

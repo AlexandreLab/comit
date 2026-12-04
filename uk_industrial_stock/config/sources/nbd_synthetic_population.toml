@@ -1,0 +1,9 @@
+# Source: NBD synthetic population. See docs/02_open_data_inventory.md.
+name = "NBD synthetic population"
+publisher = "UK Data Service (UCL/DESNZ)"
+licence = "CC-BY-4.0"
+tier = "open"
+url = "https://reshare.ukdataservice.ac.uk/858479/"
+method = "manual"
+notes = "Synthetic premises by MSOA and class; energy calibration target (task 16)."
+vintage = "auto"

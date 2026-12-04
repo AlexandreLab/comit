@@ -1,0 +1,9 @@
+# Source: Environment Agency LIDAR composite DSM and DTM, 1 m. See docs/02_open_data_inventory.md.
+name = "Environment Agency LIDAR composite DSM and DTM, 1 m"
+publisher = "Environment Agency"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.data.gov.uk/dataset/cf3f1137-c12b-44a1-a835-e80fe4a60b92"
+method = "manual"
+notes = "Tile access route is task 12's spike; fetched per tile, not in bulk."
+vintage = "auto"

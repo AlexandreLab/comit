@@ -1,0 +1,9 @@
+# Source: ONS UPRN Directory (ONSUD). See docs/02_open_data_inventory.md.
+name = "ONS UPRN Directory (ONSUD)"
+publisher = "Office for National Statistics"
+licence = "unverified: listing says 'No Licence Provided'; contains OS, Royal Mail and Gridlink IPR"
+tier = "open"
+url = "https://ckan.publishing.service.gov.uk/dataset/onsud-latest1"
+method = "manual"
+notes = "Download from the Open Geography Portal; confirm the licence (milestone 0). Whether it carries a postcode column is detected by task 6."
+vintage = "auto"

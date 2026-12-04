@@ -1,0 +1,14 @@
+# Source: Code-Point Open. See docs/02_open_data_inventory.md.
+name = "Code-Point Open"
+publisher = "Ordnance Survey"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.ordnancesurvey.co.uk/products/code-point-open"
+method = "os_downloads"
+product = "CodePointOpen"
+format = "CSV"
+areas = [
+    "GB",
+]
+notes = "Postcode centroids, for candidate rule (ii) (eng review D16). OS product pages say 'free to use for everyone'; OS OpenData is OGL in practice (check the product docs)."
+vintage = "auto"
