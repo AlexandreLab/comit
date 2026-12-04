@@ -505,7 +505,7 @@ This is the demand side of the carrier model. Populated by
 | `duty_family` | enum{DRY, HRS, HTH, LTH, MOT, NEUOTH, OTH, PHEAT, REF, SPC, STM} | — | yes | PK part | The 11 duty families. Each resolves to a service carrier by §3.4's table; `NEUOTH` and `HRS` take none |
 | `carrier_id` | string | — | yes | → `carrier` | What the duty is *for*. A service carrier (§3.4) or a `product` with `may_export` true (§3.9); never a `primary` or `emission` carrier |
 | `grade_rank` | integer | — | no | PK part → `carrier` | **Required where `carrier.is_gradeable`.** Non-nullable for heat and for cooling |
-| `duty_share` | real | fraction | yes | — | ∈ [0, 1]. Share of this process's energy that is this duty |
+| `duty_share` | real | fraction | yes | — | ∈ [0, 1]. Share of this process's **useful energy** that is this duty: the service delivered, never the fuel or electricity used to deliver it |
 | `share_low` | real | fraction | no | — | ≤ `duty_share` if present |
 | `share_high` | real | fraction | no | — | ≥ `duty_share` if present |
 | `evidence_tier` | enum{measured, engineering, published_sec, fallback} | — | yes | — | The D10 ladder |
@@ -516,6 +516,20 @@ This is the demand side of the carrier model. Populated by
 `duty_share` must sum to 1.00 ± 0.015. The tolerance is the one
 [`../notes/data/activity_process_energy_share.csv`](../notes/data/activity_process_energy_share.csv)
 is already validated against, so a single check covers both tables.
+
+**Rule (a share is of useful energy).** `duty_share` divides the process's useful energy, the
+service delivered at the duty's carrier and grade. It never divides the fuel or electricity
+used to deliver it. A dairy boiler house that delivers 0.075587 PJ/yr of hot water and
+0.055992 PJ/yr of steam carries 0.57446 and 0.42554, whatever plant makes them. A share of
+fuel would describe the plant and not the need: the same site burns 0.46180 of its
+boiler-house gas for hot water only because most of its steam comes from a CHP, and that
+figure changes the day a heat pump takes the hot water while the need does not. A2 (expand
+premise to duties and candidate units) therefore multiplies the share by the process's size
+in its output unit, `known_activity` (§3.10), with no conversion. Where a process's size is
+known only as metered energy (§3.3.1, §3.10.1), that energy is converted to useful energy
+through the incumbent units before the split; the rule for a process that draws more than one
+vector is open, and the reference rows that still state a share of delivered energy are
+listed with it ([notes/20](../notes/20_reference_data_open_questions.md) item 78).
 
 **Rule (a heat or cooling duty must have a grade).** Where the carrier is gradeable,
 `grade_rank` is non-nullable, and it equals the carrier's own `grade_rank`. A heat duty with

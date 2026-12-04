@@ -1385,3 +1385,39 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     sub-metering rule read the vector from the carrier. The worked examples keep a vector
     column in their `premise_energy` tables, labelled as looked up from `carrier`.
     `README_spec_tables.md` no longer lists `carrier.vector` as an extra column.
+
+78. **`duty_share` was a share of delivered energy on the dairy boiler house, and still is on
+    other multi-duty processes.** A2 (expand premise to duties and candidate units) multiplies
+    `duty_share` by `known_activity`, which §3.10 puts in the process's output unit, so the
+    share has to be one of useful energy. The food and drink worked example's boiler-house
+    rows carried its gas split instead, 0.46180 hot water and 0.53820 steam. The two duties are
+    made at different efficiencies (boiler 0.88; the 0.60 CHP and 0.40 boiler mix at 1.787864
+    PJ of gas per PJ of steam), so `mvp-dairy` ran with 0.060763 PJ/yr of hot water and
+    0.070816 at 120 °C where the example has 0.075587 and 0.055992: the right total, split
+    20% low and 26% high. *Raised by Alexandre, 2026-12-04.*
+
+    **Settled 2026-12-04 for the definition and for that process, decided by Alexandre.** §3.3
+    now defines `duty_share` as a share of useful energy, because that describes the need and
+    a fuel share describes the plant serving it. The two rows are 0.57446 and 0.42554, tier
+    `engineering`: they are derived from the example's gas split through an assumed plant, not
+    measured. `mvp-dairy` moves from £142.7571m to £139.9592m and `mvp-minimal`, which runs
+    the same process, from £39.5707m to £37.7867m.
+
+    **Open, two parts.**
+
+    a. *The other multi-duty rows.* 72 of the profile's 375 processes carry more than one
+       `duty_family`; 71 are not restated. Where their duties are served at different
+       efficiencies the share is wrong in the same way, and 54 of them include cooling, served
+       at a coefficient of performance near 3 beside motors and lighting at 1. Most are
+       `site_services` bundles, which §3.2 classes as uncoupled and item 1a already lists for
+       splitting; a split process has one duty at 1.00 and the question disappears for it. The
+       rest need each share converted through a stated efficiency, with the efficiency in
+       `provenance`. `mvp-dairy`'s `site_services` `known_activity`, 0.033661, is set so that
+       the present 0.549 share reproduces the example's space-heating duty and moves with it.
+
+    b. *Sizing from metered energy.* Where a process's size comes from §3.3.1 or §3.10.1, the
+       energy is known and the useful energy is not. For a process on one vector, the useful energy is the metered energy
+       divided by the sum over its duties of share × the incumbent's input per unit of output;
+       the worked example's §3.2 does this for the boiler house (0.186000 ÷ 1.413601). For a coupled process on two vectors the meter pins each vector
+       separately and one set of shares cannot in general meet both, so a rule is needed
+       before that route is built. The slice does not build it: it reads `known_activity`.

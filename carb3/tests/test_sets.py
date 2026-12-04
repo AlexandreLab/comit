@@ -134,10 +134,10 @@ def test_a2_grade_rank_is_none_only_where_the_carrier_is_not_gradeable(
 
 
 def test_a2_takes_only_the_magnitude_from_the_premise(dairy: sets.ModelSets) -> None:
-    """quantity = known_activity x duty_share, which is §3.3's own arithmetic for a share."""
+    """quantity = known_activity x duty_share: §3.3 makes the share one of useful energy."""
     by_key = {d.key: d for d in dairy.duties}
-    assert by_key[DAIRY_G2].quantity[2021] == pytest.approx(1.0 * 0.46180)
-    assert by_key[DAIRY_G3].quantity[2021] == pytest.approx(1.0 * 0.53820)
+    assert by_key[DAIRY_G2].quantity[2021] == pytest.approx(1.0 * 0.57446)
+    assert by_key[DAIRY_G3].quantity[2021] == pytest.approx(1.0 * 0.42554)
     assert by_key[DAIRY_G4].quantity[2021] == pytest.approx(0.4 * 0.263574)
     # Flat across the horizon: the slice models no demand growth.
     assert set(by_key[DAIRY_G2].quantity) == set(load.PERIOD_YEARS)
