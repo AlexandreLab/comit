@@ -18,16 +18,17 @@ UV     ?= uv
 REPO     := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 EXAMPLES := $(REPO)/docs/notes/examples
 CARB3    := $(REPO)/carb3
+UKIS     := $(REPO)/uk_industrial_stock
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check hooks docs-check docs-list data-check data-report data-worklist docs-build carb3 carb3-run carb3-report
+.PHONY: help check hooks docs-check docs-list data-check data-report data-worklist docs-build carb3 carb3-run carb3-report ukis ukis-all
 
 help: ## Show available targets
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}'
 
-check: docs-check data-check carb3 ## Run every consistency check
+check: docs-check data-check carb3 ukis ## Run every consistency check
 
 hooks: ## Install the git hooks: pre-commit worktree guard, pre-push `make check`
 	git config core.hooksPath .githooks
@@ -61,6 +62,15 @@ docs-build: ## Regenerate the interface docs and spec diagrams
 
 carb3: ## Run the carb3 package tests
 	@$(UV) run --directory $(CARB3) pytest
+
+# The industrial stock model's gate suite: everything not marked slow, under 60 s, no network
+# (eng review D12 and D18). `make -C` runs its setup first, which installs DuckDB's spatial
+# extension into $$UKIS_DATA_ROOT/duckdb_ext once.
+ukis: ## Run the uk_industrial_stock gate tests (not the slow ones)
+	@$(MAKE) --no-print-directory -C $(UKIS) test
+
+ukis-all: ## Run every uk_industrial_stock test, including the slow ones; before each phase PR
+	@$(MAKE) --no-print-directory -C $(UKIS) test-all
 
 # Not part of `make check`: this solves and writes, where every other target only reads
 # and verifies. PREMISES overrides which premises run, OUT_DIR asks for the parquet ledger
