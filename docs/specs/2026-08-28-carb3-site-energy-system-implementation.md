@@ -637,7 +637,6 @@ Anything that flows and balances: a fuel, electricity, hydrogen, CO₂, or heat 
 | `grade_rank` | integer | — | no | — | Required if `is_gradeable`. Ordered by temperature within `grade_family`, rank 1 coldest, unique within the family. Heat: higher serves lower. Cooling: lower serves higher |
 | `grade_label` | string | °C | no | — | Required if `is_gradeable`, e.g. `150-400C`, `0-15C` |
 | `is_indirect` | boolean | — | yes | — | Emissions counted as indirect. **Config, not a hardcoded list** |
-| `emission_factor_source` | string | — | no | — | → `scenario_parameters` series. Required on a `primary` carrier |
 | `biogenic_fraction` | real | fraction | no | — | ∈ [0, 1]. Share of the carrier's carbon that is biogenic. Required where > 0; absent reads as 0. Splits a fuel's derived CO₂ between the fossil and biogenic carriers (D15, §7.3) |
 | `carbon_charge` | enum{charged, zero_rated} | — | no | — | Set on `emission` carriers only. `zero_rated` is what makes biogenic CO₂ free to vent and a **credit** to capture (§7.3) |
 | `denominator_kind` | enum{energy, mass} | — | yes | — | D5 |
@@ -645,6 +644,9 @@ Anything that flows and balances: a fuel, electricity, hydrogen, CO₂, or heat 
 | `may_import` | boolean | — | yes | — | Whether the carrier may cross the site boundary inwards (D16), and the only thing that decides whether an import exists. A **networked** carrier a `premise_connection` row carries takes the connection-indexed $m_{c,k,t}$; a **delivered** fuel with no connection row takes the site-level $m_{c,t}$ (§5.2). True on every `primary` fuel and on `electricity`; false on `intermediate`, `emission` and `product` carriers |
 | `may_export` | boolean | — | yes | — | Whether the carrier may cross the site boundary outwards (D16). $x_{c,k,t}$ is declared only where this is true **and** a `premise_connection` row carries $c$ (§5.2) — an export always goes onto a network. True on `electricity`, on a `product` with an outside market, and on `co2_captured`, which leaves through the CO₂ transport network under C9 (infrastructure availability); false on `intermediate`, `emission` and internal `product` carriers |
 | `vector` | enum{electricity, gas, oil, coal, biomass, other} | — | no | — | Required on a `primary` carrier, absent otherwise. The broad grouping §3.3.1's energy shares are keyed on, and the only place a premise's metered energy gets one: `premise_energy` (§3.1.1) reads it from here |
+
+**A carrier's emission factor is found by name.** The `scenario_parameters` series
+`ef_<carrier_id>` holds it (§3.8), so the carrier row carries no pointer to it.
 
 **Grades are carriers, not an attribute of one.** `heat@60-150C` and `heat@150-400C` are two
 `carrier` rows with different `grade_rank`, and so are `cooling@<0C` and `cooling@0-15C`. This
@@ -901,7 +903,6 @@ unit by `fuel_carrier_id` and enters the balance through the unit's `fuel_input`
 | `area_per_capacity` | real | m² per capacity unit | no | — | ≥ 0. **Set only on area-bound units** — PV, solar thermal, anything sited against roof or land. Unset means the unit takes no area and is outside C12: a CHP is compact plant and leaves it unset |
 | `min_viable_scale` | real | capacity units; on a recovery unit, PJ/yr of the reject class it draws | no | — | Screening threshold, applied in A2, **never a binary**. Required on a recovery unit (V36, reject heat by source class), where A2 applies it as below; not yet applied to any other unit |
 | `load_shape_override` | string | — | no | → `process_load_shape` | **By exception only.** The shape belongs to the process (§3.13); a unit overrides it only where the device genuinely changes the draw |
-| `is_hybrid` | boolean | — | yes | — | If true, `unit_bill_of_materials` rows must exist |
 | `draws_ambient` | boolean | — | yes | — | True where the unit takes energy from ambient air, ground or water — outside the carrier set by §3.4. Exempts the unit from V2's energy-closure leg (§3.6) |
 | `provenance` | enum{comit_reuse, bref, proxy} | — | yes | — | D6 |
 | `confidence` | enum{high, medium, low} | — | yes | — | D6 |
@@ -1015,11 +1016,11 @@ pattern.
 
 #### 3.5.2 `unit_bill_of_materials`
 
-One row per hybrid unit per component. Required whenever `unit.is_hybrid` is true.
+One row per hybrid unit per component. Required whenever `unit.unit_class` is `hybrid`.
 
 | Field | Type | Unit | Req | Key | Validation |
 |---|---|---|---|---|---|
-| `unit_id` | string | — | yes | PK part → `unit` | Must have `is_hybrid` true |
+| `unit_id` | string | — | yes | PK part → `unit` | Must have `unit_class` `hybrid` |
 | `component_id` | string | — | yes | PK part | e.g. `pv`, `battery`, `inverter` |
 | `capacity_share` | real | fraction | yes | — | Shares sum to 1 per unit |
 | `capex_share` | real | fraction | yes | — | Shares sum to 1 per unit |
@@ -1712,11 +1713,9 @@ differ only by fuel — for information that does not vary along that axis.
 |---|---|---|---|---|---|
 | `carb3_activity` | string | — | yes | PK part | → `activity_process_register` |
 | `process_id` | string | — | yes | PK part | → `activity_process_register`, on the pair with `carb3_activity` — see the key rule below |
-| `shape_id` | string | — | yes | — | Surrogate label, `<activity>__<process>`; carries no information the key does not |
 | `shape_class` | enum{flat, throughput_following, batch_cyclic, intermittent, standing, seasonal} | — | yes | — | See below |
 | `duty_factor` | real | fraction | no | — | ∈ (0, 1]. Share of operating hours in which the process draws power. Blank ⇒ **1.00, the process runs whenever the site runs** — see the default rule below |
 | `peak_to_mean` | real | ratio | no | — | ≥ 1. Peak ÷ mean demand across the hours it is running. Blank ⇒ **1.00, no within-shift peakiness** — see the default rule below |
-| `runs_when_idle` | boolean | — | yes | — | True ⇒ draws power outside the site's operating hours |
 | `seasonality` | enum{none, winter_weighted, summer_weighted, campaign} | — | yes | — | Drives whether the annual peak falls outside a representative week |
 | `provenance` | string | — | yes | — | Citation |
 | `confidence` | enum{high, medium, low} | — | yes | — | Carried through to output |
@@ -1734,15 +1733,15 @@ differ only by fuel — for information that does not vary along that axis.
 
 Values are indicative of the shape's character, not defaults to be adopted unexamined.
 
-**Rule (the two magnitudes default, and the default is not data).** `shape_class`,
-`runs_when_idle` and `seasonality` are what the reference build can source; `duty_factor`
+**Rule (the two magnitudes default, and the default is not data).** `shape_class` and
+`seasonality` are what the reference build can source; `duty_factor`
 and `peak_to_mean` are what it mostly cannot, because no published load profile survives
 the no-invention rule for most process types. A blank on either is therefore legitimate
 and means *shape known, magnitude not*. Where blank, the peak method (§5.6 defines its peak factor $\lambda$, and the rest of it is open under T23, complete §5) uses:
 
 | Field | Default | What it assumes |
 |---|---|---|
-| `duty_factor` | 1.00 | The process draws power for the whole of the site's operating hours — its schedule is the plant's schedule (§3.12's `operating_hours_per_year`, `operating_days_per_week` and `shutdown_weeks`), and `runs_when_idle` says whether it also draws outside them |
+| `duty_factor` | 1.00 | The process draws power for the whole of the site's operating hours — its schedule is the plant's schedule (§3.12's `operating_hours_per_year`, `operating_days_per_week` and `shutdown_weeks`), and a `standing` class says it also draws outside them |
 | `peak_to_mean` | 1.00 | The draw is flat across those hours |
 
 Together the defaults rebuild the peak as the **mean load over operating hours**, which
@@ -1761,8 +1760,8 @@ are binding:
   so a connection sizing from defaults is never mistaken for one from measured shape.
   Where §3.14 supplies a measured week, it wins and the defaults are not consulted.
 
-**Rule.** `standing` processes must have `runs_when_idle = true`; every other class must
-have it false unless a citation says otherwise. This distinction is what makes a
+**Rule.** A `standing` process draws power outside the site's operating hours; every other
+class does not. This distinction is what makes a
 single-shift site's peak differ from its energy — refrigeration runs through the night
 and the presses do not.
 

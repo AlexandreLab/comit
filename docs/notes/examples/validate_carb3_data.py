@@ -379,7 +379,7 @@ def check_band_coverage(prof: list[dict]) -> Result:
 SPEC_COLUMNS = {
     "carrier.csv": [
         "carrier_id", "carrier_name", "carrier_kind", "is_gradeable", "grade_family",
-        "grade_rank", "grade_label", "is_indirect", "emission_factor_source", "biogenic_fraction",
+        "grade_rank", "grade_label", "is_indirect", "biogenic_fraction",
         "carbon_charge", "denominator_kind", "may_dispose", "may_import", "may_export",
         "vector", "comit_commodity", "provenance",
     ],
@@ -396,7 +396,7 @@ SPEC_COLUMNS = {
         "unit_id", "unit_name", "unit_class", "spine", "duty_family", "process_id",
         "fuel_carrier_id", "grade_out", "grade_in_max", "capex", "fixed_opex", "lifetime",
         "availability_factor", "capacity_to_activity_factor", "area_per_capacity",
-        "min_viable_scale", "load_shape_override", "is_hybrid",
+        "min_viable_scale", "load_shape_override",
         "draws_ambient", "provenance", "confidence", "provenance_ref",
     ],
     "unit_abatement_host.csv": [
@@ -423,8 +423,8 @@ SPEC_COLUMNS = {
         "unit_id", "fuel_carrier_id", "reason", "notes",
     ],
     "process_load_shape.csv": [
-        "carb3_activity", "shape_id", "process_id", "shape_class", "duty_factor",
-        "peak_to_mean", "runs_when_idle", "seasonality", "provenance", "confidence",
+        "carb3_activity", "process_id", "shape_class", "duty_factor",
+        "peak_to_mean", "seasonality", "provenance", "confidence",
     ],
     "scenario_parameters.csv": [
         "parameter_id", "carrier_id", "period", "value", "unit", "provenance", "confidence",
@@ -491,8 +491,7 @@ SPEC_ENUMS = {
 BOOL_COLUMNS = {
     ("carrier.csv", "is_gradeable"), ("carrier.csv", "is_indirect"),
     ("carrier.csv", "may_dispose"), ("carrier.csv", "may_import"),
-    ("carrier.csv", "may_export"), ("unit.csv", "is_hybrid"), ("unit.csv", "draws_ambient"),
-    ("process_load_shape.csv", "runs_when_idle"),
+    ("carrier.csv", "may_export"), ("unit.csv", "draws_ambient"),
     ("infrastructure_scenario.csv", "available"),
     ("decarbonisation_options_library.csv", "route_change"),
 }
@@ -589,8 +588,6 @@ def check_carrier(car: list[dict]) -> Result:
         want = "TRUE" if kind in {"intermediate", "emission"} else "FALSE"
         if row["may_dispose"] != want:
             r.fail(f"{cid}: may_dispose should be {want} for kind {kind}")
-        if kind == "primary" and not row["emission_factor_source"].strip():
-            r.fail(f"{cid}: primary carrier without emission_factor_source")
         b = _f(row["biogenic_fraction"])
         if b is not None and not 0 <= b <= 1:
             r.fail(f"{cid}: biogenic_fraction {b} outside [0,1]")
@@ -1352,7 +1349,7 @@ def check_units(unit: list[dict], io: list[dict], bom: list[dict], car: list[dic
         if row["spine"] == "chemistry" and row["process_id"].strip() \
                 and row["process_id"] not in reg_procs:
             r.fail(f"{u}: process_id {row['process_id']!r} not in register")
-        if row["is_hybrid"] == "TRUE":
+        if row["unit_class"] == "hybrid":
             hybrids.add(u)
         for col in ("capex", "fixed_opex", "availability_factor"):
             v = _f(row[col])
@@ -1870,8 +1867,8 @@ def check_lineage(lin: list[dict], unit: list[dict], car: list[dict]) -> Result:
 
 
 def check_load_shape(shape: list[dict], reg: list[dict]) -> Result:
-    """§3.13: one row per (activity, process); standing iff runs_when_idle."""
-    r = Result("load shape: one row per process, standing rule")
+    """§3.13: one row per (activity, process), factors in range."""
+    r = Result("load shape: one row per process, factors in range")
     reg_ap = {(x["carb3_activity"], x["process_id"]) for x in reg}
     seen: set[tuple] = set()
     for i, row in enumerate(shape, start=2):
@@ -1881,9 +1878,6 @@ def check_load_shape(shape: list[dict], reg: list[dict]) -> Result:
         if k in seen:
             r.fail(f"row {i}: duplicate {k}")
         seen.add(k)
-        standing = row["shape_class"] == "standing"
-        if standing != (row["runs_when_idle"] == "TRUE"):
-            r.fail(f"row {i}: {row['shape_id']} standing/runs_when_idle disagree")
         df, pm = _f(row["duty_factor"]), _f(row["peak_to_mean"])
         if df is not None and not 0 < df <= 1:
             r.fail(f"row {i}: duty_factor {df} outside (0,1]")

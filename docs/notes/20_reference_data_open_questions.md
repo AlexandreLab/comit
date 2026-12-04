@@ -173,7 +173,8 @@ These are the ones with a consequence outside the reference data.
 
    **Answered 2026-09-16, in the live spec.** The spec now says what the table and the
    validator already do. §3.13 keys on `(carb3_activity, process_id)`, references the register
-   on the pair, and demotes `shape_id` to a surrogate; a key rule there records why the pair is
+   on the pair, and demotes `shape_id` to a surrogate (the column was removed on 2026-12-04, with
+   `runs_when_idle`, which repeated the `standing` class); a key rule there records why the pair is
    needed (`dewatering_pumping` is `flat` at one activity and `standing` at another). §3.14,
    §3.9, §3.10 and §3.15, which had the same bare `process_id → activity_process_register`,
    now resolve through the premise's own `carb3_activity`. No data or validator change. The

@@ -82,7 +82,7 @@ REFERENCE_SCHEMA: dict[str, _ReferenceSchema] = {
     "carrier": (
         (
             "carrier_id", "carrier_name", "carrier_kind", "is_gradeable", "grade_family",
-            "grade_rank", "grade_label", "is_indirect", "emission_factor_source", "biogenic_fraction",
+            "grade_rank", "grade_label", "is_indirect", "biogenic_fraction",
             "carbon_charge", "denominator_kind", "may_dispose", "may_import", "may_export",
             "vector", "comit_commodity", "provenance",
         ),
@@ -94,7 +94,7 @@ REFERENCE_SCHEMA: dict[str, _ReferenceSchema] = {
             "fuel_carrier_id", "grade_out", "grade_in_max", "capex", "fixed_opex",
             "lifetime", "availability_factor", "capacity_to_activity_factor",
             "area_per_capacity", "min_viable_scale",
-            "load_shape_override", "is_hybrid", "draws_ambient", "provenance",
+            "load_shape_override", "draws_ambient", "provenance",
             "confidence", "provenance_ref",
         ),
         (),
@@ -144,8 +144,8 @@ REFERENCE_SCHEMA: dict[str, _ReferenceSchema] = {
     # whatever the plant makes, so an index row with a blank ``process_id`` does not scale it
     # (§3.8.1). The peak arithmetic the other columns feed is C11's and out of the slice.
     "process_load_shape": (
-        ("carb3_activity", "shape_id", "process_id", "shape_class", "duty_factor",
-         "peak_to_mean", "runs_when_idle", "seasonality", "provenance", "confidence"),
+        ("carb3_activity", "process_id", "shape_class", "duty_factor",
+         "peak_to_mean", "seasonality", "provenance", "confidence"),
         (),
     ),
     # §3.8.1, the duty scale index: a multiplier on the base-year duty, per period, stated for
@@ -235,10 +235,9 @@ _FLOAT_COLUMNS: dict[str, tuple[str, ...]] = {
 
 _BOOLEAN_COLUMNS: dict[str, tuple[str, ...]] = {
     "carrier": ("is_gradeable", "is_indirect", "may_dispose", "may_import", "may_export"),
-    "unit": ("is_hybrid", "draws_ambient"),
+    "unit": ("draws_ambient",),
     "activity_process_register": ("is_default", "is_optional"),
     "infrastructure_scenario": ("available",),
-    "process_load_shape": ("runs_when_idle",),
 }
 
 

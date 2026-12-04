@@ -16,9 +16,8 @@ REFS = [DATA / "references.csv", DATA / "build" / "references_loadshape.csv"]
 
 CLASSES = {"flat", "throughput_following", "batch_cyclic", "intermittent", "standing", "seasonal"}
 SEASONS = {"none", "winter_weighted", "summer_weighted", "campaign"}
-BOOLS = {"TRUE", "FALSE"}
-COLS = ["carb3_activity", "shape_id", "process_id", "shape_class", "duty_factor",
-        "peak_to_mean", "runs_when_idle", "seasonality", "provenance", "confidence"]
+COLS = ["carb3_activity", "process_id", "shape_class", "duty_factor",
+        "peak_to_mean", "seasonality", "provenance", "confidence"]
 
 # The two worked examples' §1.10 tables — every (activity, process_id, shape_class,
 # runs_when_idle, seasonality) they state must still hold here.
@@ -67,15 +66,6 @@ def main():
     for k in sorted({k for k in got if got.count(k) > 1}):
         fail.append(f"duplicate shape row: {k}")
 
-    # 3. shape_id unique and well formed
-    ids = [r["shape_id"] for r in rows]
-    for i in sorted({i for i in ids if ids.count(i) > 1}):
-        fail.append(f"duplicate shape_id: {i}")
-    for r in rows:
-        expect = f"{slug(r['carb3_activity'])}__{r['process_id']}"
-        if r["shape_id"] != expect:
-            fail.append(f"shape_id {r['shape_id']} should be {expect}")
-
     # 4. enums, booleans, blanks, the §3.13 standing rule
     for r in rows:
         tag = f"{r['carb3_activity']}/{r['process_id']}"
@@ -83,13 +73,8 @@ def main():
             fail.append(f"{tag}: bad shape_class {r['shape_class']!r}")
         if r["seasonality"] not in SEASONS:
             fail.append(f"{tag}: bad seasonality {r['seasonality']!r}")
-        if r["runs_when_idle"] not in BOOLS:
-            fail.append(f"{tag}: bad runs_when_idle {r['runs_when_idle']!r}")
         if r["confidence"] not in {"high", "medium", "low"}:
             fail.append(f"{tag}: bad confidence {r['confidence']!r}")
-        if (r["shape_class"] == "standing") != (r["runs_when_idle"] == "TRUE"):
-            fail.append(f"{tag}: §3.13 rule — standing iff runs_when_idle TRUE "
-                        f"({r['shape_class']}, {r['runs_when_idle']})")
         for col in ("duty_factor", "peak_to_mean"):
             v = r[col]
             if v == "":
@@ -119,9 +104,11 @@ def main():
         if r is None:
             fail.append(f"worked example row missing: {act}/{pid}")
             continue
-        if (r["shape_class"], r["runs_when_idle"], r["seasonality"]) != (cls, idle, season):
+        # `idle` is the examples' "runs when idle" column, which is the standing class.
+        if (r["shape_class"], r["seasonality"]) != (cls, season) \
+                or (cls == "standing") != (idle == "TRUE"):
             fail.append(f"worked example mismatch {act}/{pid}: "
-                        f"{r['shape_class']}/{r['runs_when_idle']}/{r['seasonality']} "
+                        f"{r['shape_class']}/{r['seasonality']} "
                         f"vs {cls}/{idle}/{season}")
 
     if fail:
