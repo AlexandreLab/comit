@@ -1,0 +1,9 @@
+# Source: UK ETS allocation table for installations. See docs/02_open_data_inventory.md.
+name = "UK ETS allocation table for installations"
+publisher = "DESNZ"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.gov.uk/government/publications/uk-ets-allocation-table-for-operators-of-installations"
+method = "manual"
+notes = "Installation list."
+vintage = "auto"

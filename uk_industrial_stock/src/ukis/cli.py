@@ -20,6 +20,11 @@ def build_parser() -> argparse.ArgumentParser:
     fetch = sub.add_parser("fetch", help="download one source into $UKIS_DATA_ROOT/raw")
     fetch.add_argument("source_id", help="a file name under config/sources/, without .toml")
 
+    register = sub.add_parser("register", help="place a manual download into $UKIS_DATA_ROOT/raw")
+    register.add_argument("source_id")
+    register.add_argument("files", nargs="+")
+    register.add_argument("--vintage", help="defaults to the source's vintage, or today")
+
     run = sub.add_parser("run", help="run one pipeline step for an area")
     run.add_argument("step", help="for example step02")
     run.add_argument("--area", default="pilot")
@@ -42,6 +47,12 @@ def main(argv: list[str] | None = None) -> int:
         except ManualSource as exc:
             print(exc, file=sys.stderr)
             return 3
+        return 0
+    if args.command == "register":
+        from ukis.manifest import register
+
+        for path in register(args.source_id, args.files, vintage=args.vintage):
+            print(path)
         return 0
     print(f"ukis {args.command}: not implemented yet", file=sys.stderr)
     return 2

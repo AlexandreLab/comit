@@ -1,0 +1,11 @@
+# Source: NBD phase 2 Factory summary tables. See docs/02_open_data_inventory.md.
+name = "NBD phase 2 Factory summary tables"
+publisher = "DESNZ"
+licence = "OGL-3.0 (check the workbook cover)"
+tier = "open"
+url = "https://www.gov.uk/government/publications/national-buildings-database-phase-2-understanding-great-britains-buildings"
+method = "http"
+download_url = "https://assets.publishing.service.gov.uk/media/6a745f873a690e9ef0ea6cb7/NBD_Factory_Summary.xlsx"
+filename = "NBD_Factory_Summary.xlsx"
+notes = "79,376 bytes (HEAD, 2026-12-04). Calibration and validation targets per CaRBE Factory group."
+vintage = "auto"

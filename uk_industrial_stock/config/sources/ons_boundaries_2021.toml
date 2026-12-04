@@ -1,0 +1,9 @@
+# Source: OA, LSOA and MSOA 2021 and LAD boundaries. See docs/02_open_data_inventory.md.
+name = "OA, LSOA and MSOA 2021 and LAD boundaries"
+publisher = "Office for National Statistics"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://geoportal.statistics.gov.uk/"
+method = "manual"
+notes = "England and Wales boundary sets used for point in polygon (task 6) and the pilot polygon (task 3)."
+vintage = "auto"

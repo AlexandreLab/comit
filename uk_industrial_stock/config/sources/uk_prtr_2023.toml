@@ -1,0 +1,11 @@
+# Source: UK Pollutant Release and Transfer Register, 2023. See docs/02_open_data_inventory.md.
+name = "UK Pollutant Release and Transfer Register, 2023"
+publisher = "Defra"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.gov.uk/government/publications/download-industrial-emissions-and-waste-transfer-uk-prtr-data"
+method = "http"
+download_url = "https://assets.publishing.service.gov.uk/media/6a633033e2d191f0bc8b6e66/uk_prtr_dataset_2023.csv"
+filename = "uk_prtr_dataset_2023.csv"
+notes = "1,474,680 bytes (HEAD, 2026-12-04). NACE code, postcode, employees per facility."
+vintage = "auto"

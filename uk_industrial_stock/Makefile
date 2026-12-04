@@ -13,3 +13,7 @@ test: setup ## The pre-push gate suite: everything not marked slow (eng review D
 
 test-all: setup ## Every test, including the slow whole-pipeline repeats; run before each phase PR
 	@$(UV) run pytest -q
+
+.PHONY: fetch-pilot
+fetch-pilot: ## Fetch every pilot source once into $UKIS_DATA_ROOT/raw (eng review D7); manual ones print where to get them
+	@$(UV) run python -m ukis.fetch_pilot
