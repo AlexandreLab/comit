@@ -2,13 +2,13 @@
 
 Generated from [the implementation specification](../2026-08-28-carb3-site-energy-system-implementation.md) by `docs/notes/examples/build_spec_flow_diagram.py`. Do not edit by hand — regenerate.
 
-The 25 entities of §3 and the 44 relationships between them, read straight out of the field tables: the Key column supplies the primary keys, and an arrow to a table name in either the Key or the Validation column supplies the foreign keys. Nothing here is maintained by hand, so a foreign key added to the spec appears on the next regeneration and one removed disappears.
+The 26 entities of §3 and the 46 relationships between them, read straight out of the field tables: the Key column supplies the primary keys, and an arrow to a table name in either the Key or the Validation column supplies the foreign keys. Nothing here is maintained by hand, so a foreign key added to the spec appears on the next regeneration and one removed disappears.
 
 ## How the tables relate
 
 Read `A ||--o{ B` as *one A, many B*. `|{` on the child end marks an **identifying** relationship — the foreign key is part of B's own primary key, so a B cannot exist without its A. `|o` on the parent end marks a foreign key the child may leave unset.
 
-A composite foreign key is drawn once, with its columns merged onto the label: 58 foreign-key columns become 44 arrows.
+A composite foreign key is drawn once, with its columns merged onto the label: 61 foreign-key columns become 46 arrows.
 
 ```mermaid
 erDiagram
@@ -34,6 +34,8 @@ erDiagram
     unit ||--|{ unit_input_output : "unit_id"
     carrier ||--|{ unit_input_output : "carrier_id"
     carrier |o--|{ scenario_parameters : "carrier_id"
+    activity_process_register |o--|{ duty_scale_index : "carb3_activity, process_id"
+    premise_record |o--|{ duty_scale_index : "premise_id"
     premise_record ||--|{ process_duty : "premise_id"
     activity_process_register ||--|{ process_duty : "process_id"
     carrier |o--o{ process_duty : "carrier_id, grade_rank"
@@ -112,6 +114,7 @@ flowchart LR
         direction TB
         infrastructure_scenario["infrastructure_scenario<br/>§3.7"]
         scenario_parameters["scenario_parameters<br/>§3.8"]
+        duty_scale_index["duty_scale_index<br/>§3.8.1"]
     end
     premise_record -->|carb3_activity, process_set_id| activity_process_register
     premise_energy -->|premise_id| premise_record
@@ -135,6 +138,8 @@ flowchart LR
     unit_input_output -->|unit_id| unit
     unit_input_output -->|carrier_id| carrier
     scenario_parameters -->|carrier_id| carrier
+    duty_scale_index -->|carb3_activity, process_id| activity_process_register
+    duty_scale_index -->|premise_id| premise_record
     process_duty -->|premise_id| premise_record
     process_duty -->|process_id| activity_process_register
     process_duty -->|carrier_id, grade_rank| carrier
@@ -175,7 +180,7 @@ One row per table, in the order §3 defines them.
 |  | `premise_process_energy` | §3.10.1 | sub-metered energy per process | `quantity`, `data_status`, `provenance`, `confidence` |
 |  | `premise_process_unit` | §3.10.2 | which units a known process runs, and when each was installed | `commissioned_year`, `capacity_share`, `provenance`, `confidence` |
 | Duties | `activity_process_duty_profile` | §3.3 | — | `duty_share`, `share_low`, `share_high`, `evidence_tier`, `provenance`, `confidence` |
-|  | `process_duty` | §3.9 | — | `quantity`, `evidence_tier` |
+|  | `process_duty` | §3.9 | — | `quantity`, `scale_tier`, `evidence_tier` |
 |  | `activity_process_energy_share` | §3.3.1 | how much energy each process takes | `energy_share`, `share_low`, `share_high`, `evidence_tier`, `provenance`, `confidence` |
 | Carriers | `carrier` | §3.4 | — | `carrier_name`, `carrier_kind`, `is_gradeable`, `grade_family`, `grade_rank`, `grade_label`, `is_indirect`, `biogenic_fraction`, `carbon_charge`, `denominator_kind`, `may_dispose`, `may_import`, `may_export`, `vector` |
 | Units | `unit` | §3.5 | — | `unit_name`, `unit_class`, `spine`, `duty_family`, `capex`, `fixed_opex`, `lifetime`, `availability_factor`, `capacity_to_activity_factor`, `area_per_capacity`, `min_viable_scale`, `is_hybrid`, `draws_ambient`, `provenance`, `confidence` |
@@ -190,6 +195,7 @@ One row per table, in the order §3 defines them.
 |  | `premise_measured_emissions` | §3.11 | reported emissions, where they exist | `quantity`, `scope`, `provenance`, `confidence` |
 | Scenario | `infrastructure_scenario` | §3.7 | exogenous availability (D7) | `available`, `capacity_limit`, `unit_tariff` |
 |  | `scenario_parameters` | §3.8 | — | `value` |
+|  | `duty_scale_index` | §3.8.1 | how a duty moves over the horizon | `scale_index`, `provenance`, `confidence` |
 
 
 ## Every field
@@ -220,6 +226,8 @@ erDiagram
     unit ||--|{ unit_input_output : "unit_id"
     carrier ||--|{ unit_input_output : "carrier_id"
     carrier |o--|{ scenario_parameters : "carrier_id"
+    activity_process_register |o--|{ duty_scale_index : "carb3_activity, process_id"
+    premise_record |o--|{ duty_scale_index : "premise_id"
     premise_record ||--|{ process_duty : "premise_id"
     activity_process_register ||--|{ process_duty : "process_id"
     carrier |o--o{ process_duty : "carrier_id, grade_rank"
@@ -403,12 +411,22 @@ erDiagram
     integer period PK "optional"
     real value "required"
     }
+    duty_scale_index {
+    string carb3_activity PK,FK "optional"
+    string premise_id PK,FK "optional"
+    string process_id PK,FK "optional"
+    integer period PK "required"
+    real scale_index "required"
+    string provenance "required"
+    enum confidence "required"
+    }
     process_duty {
     string premise_id PK,FK "required"
     string process_id PK,FK "required"
     integer period PK "required"
     string carrier_id FK "required"
     real quantity "required"
+    enum scale_tier "required"
     integer grade_rank FK "optional"
     enum evidence_tier "required"
     }

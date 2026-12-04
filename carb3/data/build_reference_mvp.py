@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build ``carb3/data/reference_mvp/``: the reference tables the three MVP premises need.
 
-The nine tables ``carb3.load.REFERENCE_SCHEMA`` reads from the reference root are big
+The eleven tables ``carb3.load.REFERENCE_SCHEMA`` reads from the reference root are big
 (``unit_eligibility.csv`` alone is 3773 rows) and the demo solves three premises. This script
 copies, row for row and byte for byte, only the rows those premises can reach, so a reader
 sees the whole of the data the MVP solves on. Pointing the CLI at the result
@@ -38,7 +38,7 @@ SOURCE = REPO / "docs" / "notes" / "data"
 PREMISES = HERE / "premises"
 OUT = HERE / "reference_mvp"
 
-#: The nine tables ``carb3.load.REFERENCE_SCHEMA`` reads, in its order. ``test_reference_mvp``
+#: The eleven tables ``carb3.load.REFERENCE_SCHEMA`` reads, in its order. ``test_reference_mvp``
 #: asserts this list equals the schema's keys, so a table added there fails loudly here.
 TABLES: tuple[str, ...] = (
     "carrier",
@@ -50,6 +50,8 @@ TABLES: tuple[str, ...] = (
     "activity_process_duty_profile",
     "activity_process_register",
     "infrastructure_scenario",
+    "process_load_shape",
+    "duty_scale_index",
 )
 
 README_NAME = "README.md"
@@ -110,6 +112,7 @@ def build() -> tuple[dict[str, str], dict[str, tuple[int, int]], dict[str, str]]
     }
 
     activities = {row["carb3_activity"] for row, _ in premise["premise_record"].records}
+    premise_ids = {row["premise_id"] for row, _ in premise["premise_record"].records}
     clusters = {
         row["cluster_id"]
         for row, _ in premise["premise_record"].records
@@ -124,6 +127,10 @@ def build() -> tuple[dict[str, str], dict[str, tuple[int, int]], dict[str, str]]
         lambda r: r["carb3_activity"] in activities
     )
     eligibility = source["unit_eligibility"].select(lambda r: r["carb3_activity"] in activities)
+    shapes = source["process_load_shape"].select(lambda r: r["carb3_activity"] in activities)
+    scale = source["duty_scale_index"].select(
+        lambda r: r["carb3_activity"] in activities or r["premise_id"] in premise_ids
+    )
 
     # Units: eligible at the activities, named as incumbents, then the hosts of kept trains.
     units = {row["unit_id"] for row, _ in eligibility}
@@ -162,6 +169,8 @@ def build() -> tuple[dict[str, str], dict[str, tuple[int, int]], dict[str, str]]
         "activity_process_duty_profile": (source["activity_process_duty_profile"], duty),
         "activity_process_register": (source["activity_process_register"], register),
         "infrastructure_scenario": (source["infrastructure_scenario"], infra),
+        "process_load_shape": (source["process_load_shape"], shapes),
+        "duty_scale_index": (source["duty_scale_index"], scale),
     }
     files: dict[str, str] = {}
     counts: dict[str, tuple[int, int]] = {}
@@ -207,6 +216,12 @@ RULES: tuple[tuple[str, str], ...] = (
         "infrastructure_scenario",
         "every row of the premises' clusters (`cluster_id` of `premise_record`)",
     ),
+    ("process_load_shape", "rows whose `carb3_activity` is one of the premises' activities"),
+    (
+        "duty_scale_index",
+        "rows whose `carb3_activity` is one of the premises' activities, and rows whose "
+        "`premise_id` is one of the premises",
+    ),
 )
 
 
@@ -237,7 +252,7 @@ results agree.
 
 ## What it holds
 
-The nine tables `carb3.load.REFERENCE_SCHEMA` reads, same header and column order as the
+The eleven tables `carb3.load.REFERENCE_SCHEMA` reads, same header and column order as the
 source, rows in source order, row text untouched (numbers are not reformatted). The three
 premises (`mvp-minimal`, `mvp-dairy`, `mvp-cement`) sit at activities
 {", ".join(f"`{a}`" for a in activities)} and clusters {", ".join(f"`{c}`" for c in clusters)}.

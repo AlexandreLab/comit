@@ -101,11 +101,12 @@ def test_period_years_are_the_real_vector() -> None:
     assert load.PERIOD_YEARS == (2021, 2025, 2030, 2035, 2040, 2045, 2050)
 
 
-def test_reference_tables_carry_the_nine_tables() -> None:
+def test_reference_tables_carry_the_eleven_tables() -> None:
     """``infrastructure_scenario`` is the eighth: C9 (infrastructure availability) came
     partially back into scope for CO₂ transport, and its 63 rows are where the gate is.
     ``unit_abatement_host`` is the ninth: V33 (plant is named one unit at a time) leg (b)
-    needs it to say which converters each capture train sits on."""
+    needs it to say which converters each capture train sits on. ``process_load_shape`` and
+    ``duty_scale_index`` are the tenth and eleventh, read for the duty scale index (§3.8.1)."""
     fields = {f.name for f in dataclasses.fields(load.ReferenceTables)}
     assert fields == {
         "carrier",
@@ -117,6 +118,8 @@ def test_reference_tables_carry_the_nine_tables() -> None:
         "activity_process_register",
         "infrastructure_scenario",
         "unit_abatement_host",
+        "process_load_shape",
+        "duty_scale_index",
     }
 
 
@@ -150,7 +153,7 @@ def test_screen_reports_drops_rather_than_raising() -> None:
 
 
 def test_signatures(assert_signature) -> None:
-    assert_signature(load, "load_reference_tables", ("root",))
+    assert_signature(load, "load_reference_tables", ("root", "duty_scale_index"))
     assert_signature(load, "load_premise_tables", ("premise_id", "root"))
     assert_signature(load, "screen_units", ("reference", "periods"))
 

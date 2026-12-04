@@ -16,7 +16,7 @@ Owed by T2.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -140,6 +140,21 @@ REFERENCE_SCHEMA: dict[str, _ReferenceSchema] = {
          "unit_tariff", "provenance"),
         (),
     ),
+    # §3.13, read for one column in this slice: ``shape_class``. A ``standing`` process runs
+    # whatever the plant makes, so an index row with a blank ``process_id`` does not scale it
+    # (§3.8.1). The peak arithmetic the other columns feed is C11's and out of the slice.
+    "process_load_shape": (
+        ("carb3_activity", "shape_id", "process_id", "shape_class", "duty_factor",
+         "peak_to_mean", "runs_when_idle", "seasonality", "provenance", "confidence"),
+        (),
+    ),
+    # §3.8.1, the duty scale index: a multiplier on the base-year duty, per period, stated for
+    # an activity or for one premise. An empty table leaves every duty flat.
+    "duty_scale_index": (
+        ("carb3_activity", "premise_id", "process_id", "period", "scale_index",
+         "provenance", "confidence"),
+        (),
+    ),
 }
 
 #: Premise schemas are spec §3.1, §3.10 and §3.10.2. Unlike the reference side they
@@ -189,6 +204,7 @@ _INTEGER_COLUMNS: dict[str, tuple[str, ...]] = {
     "scenario_parameters": ("period",),
     "activity_process_duty_profile": ("grade_rank",),
     "infrastructure_scenario": ("period",),
+    "duty_scale_index": ("period",),
     "premise_record": ("data_year", "construction_year", "last_refurbishment_year"),
     "premise_throughput": ("data_year",),
     "premise_process_detail": ("valid_from_year", "valid_to_year"),
@@ -206,6 +222,8 @@ _FLOAT_COLUMNS: dict[str, tuple[str, ...]] = {
     "scenario_parameters": ("value",),
     "activity_process_duty_profile": ("duty_share", "share_low", "share_high"),
     "infrastructure_scenario": ("capacity_limit", "unit_tariff"),
+    "process_load_shape": ("duty_factor", "peak_to_mean"),
+    "duty_scale_index": ("scale_index",),
     "premise_record": ("latitude", "longitude", "floorspace"),
     "premise_throughput": ("quantity",),
     "premise_connection": (
@@ -220,16 +238,26 @@ _BOOLEAN_COLUMNS: dict[str, tuple[str, ...]] = {
     "unit": ("is_hybrid", "draws_ambient"),
     "activity_process_register": ("is_default", "is_optional"),
     "infrastructure_scenario": ("available",),
+    "process_load_shape": ("runs_when_idle",),
 }
+
+
+def _empty_reference_table(name: str) -> pd.DataFrame:
+    """A table with its schema's columns and types and no rows."""
+    required, optional = REFERENCE_SCHEMA[name]
+    frame = pd.DataFrame({column: pd.Series(dtype="string") for column in (*required, *optional)})
+    return _coerce(frame, name)
 
 
 @dataclass(frozen=True)
 class ReferenceTables:
-    """The nine reference tables the slice reads, unmodified (§3.1).
+    """The eleven reference tables the slice reads, unmodified (§3.1).
 
     ``infrastructure_scenario`` is the eighth, added when C9 (infrastructure availability)
     came partially back into scope for CO₂ transport. ``unit_abatement_host`` is the ninth,
-    added for V33 (plant is named one unit at a time) leg (b).
+    added for V33 (plant is named one unit at a time) leg (b). ``process_load_shape`` and
+    ``duty_scale_index`` are the tenth and eleventh, read for the duty scale index (§3.8.1).
+    Both default to an empty table, which leaves every duty flat across the horizon.
     """
 
     carrier: pd.DataFrame
@@ -241,6 +269,12 @@ class ReferenceTables:
     activity_process_register: pd.DataFrame
     infrastructure_scenario: pd.DataFrame
     unit_abatement_host: pd.DataFrame
+    process_load_shape: pd.DataFrame = field(
+        default_factory=lambda: _empty_reference_table("process_load_shape")
+    )
+    duty_scale_index: pd.DataFrame = field(
+        default_factory=lambda: _empty_reference_table("duty_scale_index")
+    )
 
 
 @dataclass(frozen=True)
@@ -335,21 +369,91 @@ def _coerce(frame: pd.DataFrame, name: str) -> pd.DataFrame:
     return frame
 
 
-def load_reference_tables(root: Path = DEFAULT_REFERENCE_ROOT) -> ReferenceTables:
-    """Read the nine reference tables from ``root``.
+def load_reference_tables(
+    root: Path = DEFAULT_REFERENCE_ROOT, *, duty_scale_index: Path | None = None
+) -> ReferenceTables:
+    """Read the eleven reference tables from ``root``.
 
     Fails loud on a missing file, a missing column or an unknown column, and keeps ``period``
     an integer through the CSV round-trip (§5.3, loader paths). A ``unit_abatement_host``
     key that is not in ``unit`` raises :class:`ResolutionError`.
+
+    ``duty_scale_index`` names a file to read in place of ``root``'s own
+    ``duty_scale_index.csv``. The index is a scenario assumption, so a run can swap it
+    without touching the reference tree.
     """
     root = Path(root)
+    paths = {name: root / f"{name}.csv" for name in REFERENCE_SCHEMA}
+    if duty_scale_index is not None:
+        paths["duty_scale_index"] = Path(duty_scale_index)
     frames = {
-        name: _coerce(_read_table(root / f"{name}.csv", required, optional), name)
+        name: _coerce(_read_table(paths[name], required, optional), name)
         for name, (required, optional) in REFERENCE_SCHEMA.items()
     }
     _resolve_abatement_host_keys(frames["unit_abatement_host"], frames["unit"], root)
     _check_energy_closure(frames["unit"], frames["unit_input_output"], frames["carrier"], root)
+    _check_duty_scale_index(
+        frames["duty_scale_index"], frames["activity_process_register"],
+        paths["duty_scale_index"],
+    )
     return ReferenceTables(**frames)
+
+
+def _check_duty_scale_index(index: pd.DataFrame, register: pd.DataFrame, path: Path) -> None:
+    """The row-level rules of the duty scale index (§3.8.1).
+
+    Each row states its scope once: exactly one of ``carb3_activity`` and ``premise_id``. A
+    ``scale_index`` is a multiplier on a base-year duty, so it is present and not negative,
+    and 0 means the duty is gone in that period. No two rows share
+    ``(carb3_activity, premise_id, process_id, period)``. An activity row resolves against
+    ``activity_process_register``, alone or with its ``process_id``; a premise row cannot be
+    resolved here, because the reference side knows no premise, so
+    :func:`carb3.sets.resolve_duty_scale` checks it against the premise it names.
+
+    The rules that need the period vector (every scope covers every period, and the first
+    period is 1) are checked there too.
+    """
+    if index.empty:
+        return
+    activities = set(register["carb3_activity"].dropna().astype(str))
+    processes = set(
+        zip(register["carb3_activity"].astype(str), register["process_id"].astype(str), strict=True)
+    )
+    seen: set[tuple[str, str, str, int]] = set()
+    for line, row in enumerate(index.itertuples(index=False), start=2):
+        where = f"{path}: line {line}"
+        activity = "" if pd.isna(row.carb3_activity) else str(row.carb3_activity)
+        premise_id = "" if pd.isna(row.premise_id) else str(row.premise_id)
+        process_id = "" if pd.isna(row.process_id) else str(row.process_id)
+        if bool(activity) == bool(premise_id):
+            raise ResolutionError(
+                f"duty_scale_scope: {where}: set exactly one of carb3_activity and premise_id "
+                f"(got {activity!r} and {premise_id!r}) (§3.8.1)"
+            )
+        if pd.isna(row.period):
+            raise ResolutionError(f"duty_scale_period: {where}: period is blank (§3.8.1)")
+        if pd.isna(row.scale_index) or float(row.scale_index) < 0:
+            raise ResolutionError(
+                f"duty_scale_value: {where}: scale_index must be present and >= 0 (§3.8.1)"
+            )
+        key = (activity, premise_id, process_id, int(row.period))
+        if key in seen:
+            raise ResolutionError(
+                f"duty_scale_duplicate: {where}: a second row for "
+                f"{activity or premise_id!r}, process {process_id or '(all)'!r}, "
+                f"period {int(row.period)} (§3.8.1)"
+            )
+        seen.add(key)
+        if activity and activity not in activities:
+            raise ResolutionError(
+                f"duty_scale_activity: {where}: carb3_activity {activity!r} is not in "
+                "activity_process_register (§3.8.1)"
+            )
+        if activity and process_id and (activity, process_id) not in processes:
+            raise ResolutionError(
+                f"duty_scale_process: {where}: {process_id!r} is not a process of "
+                f"{activity!r} in activity_process_register (§3.8.1)"
+            )
 
 
 def _check_energy_closure(

@@ -13,6 +13,7 @@ make carb3-run PREMISES=mvp-dairy                # one premise
 make carb3-run OUT_DIR=outputs/carb3             # write the parquet ledger and a site report too
 make carb3-report OUT_DIR=outputs/carb3          # rebuild the site reports from parquet, no solve
 make carb3-run PREMISES="mvp-cement --co2-tariff 60"  # flat CO₂ tariff in £/t (note 21 §4.4)
+make carb3-run PREMISES="--duty-scale-index data/scenarios/duty_scale_index_example.csv"  # an output scenario (below)
 uv run --directory carb3 python -m carb3 --help  # the flags, including --reference-root
 ```
 
@@ -35,6 +36,57 @@ build defect, so it fails the run.
 ```
 make carb3                                       # the tests; also part of `make check`
 ```
+
+## Duties over the horizon: the duty scale index
+
+Each duty is sized once, from the base year. `duty_scale_index.csv` (spec §3.8.1) says how
+that size changes afterwards: one multiplier per period, stated for an activity or for one
+premise. The table under `docs/notes/data/` has a header and no rows, because no output
+projection has been sourced, so every duty is flat and the three premises solve as before.
+
+| Column | Meaning |
+|---|---|
+| `carb3_activity` | Set on an activity-wide row |
+| `premise_id` | Set on a premise override. Exactly one of the two is set |
+| `process_id` | Blank means every process in scope that is not `standing` |
+| `period` | A period year: 2021, 2025, 2030, 2035, 2040, 2045 or 2050 |
+| `scale_index` | Multiplier on the base-year duty, ≥ 0. 1 leaves it unchanged, 0 removes it |
+| `provenance`, `confidence` | Where the figure comes from |
+
+**The most specific scope wins and supplies the whole series**: the premise and the
+process, then the premise, then the activity and the process, then the activity, then no
+row (1.0). The rung used is printed in the run report and written to `duty.parquet` as
+`scale_tier`.
+
+Four rules keep it safe, and each fails the run with a named reason
+(`sets.resolve_duty_scale`):
+
+- **A scope carries one row per period and no other.** No series is assembled from two rungs.
+- **The first period is 1.** The base-year duty sizes the incumbent plant, and C5 (no
+  building in the start year) allows nothing more to be built to meet a larger one.
+- **A blank `process_id` does not reach a `standing` process**
+  (`process_load_shape.shape_class`). A cold store or a site's services run whatever the
+  plant makes; only a row naming the process scales it. `refrigeration` and `site_services`
+  are standing at a Food Processing Centre, `raw_meal_homogenisation` and `site_services` at
+  a Cement Works.
+- **A premise row names a process that has a duty there.** The cement kiln has none (D16, an
+  internal product is a carrier and not a duty), so a row naming it is refused: its clinker
+  follows the cement duty through C8 (carrier balance).
+
+Only duties are scaled. Incumbent capacity, vintage and the recovery unit size screen keep
+their base-year values, so a duty that grows past the existing plant is met by building from
+the second period on.
+
+`--duty-scale-index FILE` reads another file in place of the reference root's, so an output
+scenario is run without editing the reference tables.
+`data/scenarios/duty_scale_index_example.csv` is a **synthetic** example that uses all four
+rungs. Checked 2026-12-04:
+
+| Premise | Rows that reach it | Objective, empty index | Objective, example |
+|---|---|---|---|
+| `mvp-minimal` | The activity series, rising to 1.10 by 2045 | £39.5707m | £41.2819m |
+| `mvp-dairy` | A premise series, 1.15 from 2030, which replaces the activity series; `refrigeration` named at 1.20 from 2030; `site_services` flat | £142.7571m | £154.0643m |
+| `mvp-cement` | The activity series, falling to 0.85 by 2045; `raw_meal_homogenisation` flat | £3,640.0994m | £3,469.2092m |
 
 ## Before the solve: one screen and two checks
 
@@ -105,7 +157,7 @@ year; one that passes can still be infeasible for another reason.
 | Module | Owes |
 |---|---|
 | `load.py` | Reference + premise tables → typed records; the §3.2 admission screen |
-| `sets.py` | Minimal A2; Q, U, U_q via the three-table join; C10 widening; unservable-duty diagnosis; the start-year adequacy check |
+| `sets.py` | Minimal A2; the duty scale index; Q, U, U_q via the three-table join; C10 widening; unservable-duty diagnosis; the start-year adequacy check |
 | `survival.py` | D11 survival function and the capacity behind a cohort, computed before the LP |
 | `build.py` | The per-premise reachability screen; variables, C1–C5, C8, C10 via eligibility, C9 for CO₂ export only, the objective, the solve |
 | `ledger.py` | Cost by term, carrier mix, dispatch, build, disposal, unit flow → parquet |
@@ -170,8 +222,8 @@ scarce biogenic stream capped the train at 0.023 Mt/yr; the objective was £4,55
 
 ## Output tables
 
-With `--out-dir`, each solved premise writes eleven parquet tables under `<out>/<premise_id>/`:
-seven from the ledger and four from the run report. This is the slice's output, not the full
+With `--out-dir`, each solved premise writes twelve parquet tables under `<out>/<premise_id>/`:
+eight from the ledger and four from the run report. This is the slice's output, not the full
 spec §8 target contract.
 
 | Table | Rows | Columns (one row per) | Meaning |
@@ -183,6 +235,7 @@ spec §8 target contract.
 | `disposal.parquet` | one per carrier per period | `carrier_id`, `period`, `quantity`, `carbon_charge`, `carbon_price`, `carbon_cost` | Amount vented (d_{c,t}); `carbon_cost` is non-zero only where `carbon_charge` is 'charged' (spec §3.4) |
 | `unit_flow.parquet` | one per unit per carrier per role per period | `unit_id`, `carrier_id`, `role`, `period`, `carrier_kind`, `flow` | Signed flow of each unit on each carrier in each role: a single `flow` column, drawn from the solved activity times the C8 coefficient set. A capture train's `emission_input` rows are its capture, −Γ, read from `capture_by_host` |
 | `capture_by_host.parquet` | one per capture train per host per carrier per period | `unit_id`, `host_unit_id`, `carrier_id`, `period`, `rate`, `treated_activity`, `captured` | C14 (a capture train treats its hosts' flue gas) split by host: the rate ν, the host activity the train treats (z^host) and the kt it captures. `captured` sums over hosts to the train's `emission_input` rows in `unit_flow`. Where a train's capacity binds, the split across hosts is an allocation the LP chose, not a measurement. Empty at a premise with no capture train |
+| `duty.parquet` | one per duty per period | `premise_id`, `process_id`, `carrier_id`, `period`, `quantity`, `scale_index`, `scale_tier` | D_{q,t}, the duty C1 (duty satisfaction) was built on. An input, not a solved value: `quantity` is the base-year duty times `scale_index`, and `scale_tier` is the rung of the duty scale index that supplied it (`none` where no row reaches the process) |
 | `run_report.parquet` | one row | `premise_id`, `status`, `objective`, `n_variables`, `n_constraints`, `wall_clock_seconds`, `n_units_admitted`, `n_units_dropped`, `n_units_dropped_at_premise` | The G1 (single-premise wall clock) measurement, solver status, final objective, problem size, and the §3.2 admission screen counts |
 | `screen_dropped.parquet` | one per dropped unit per failed leg | `unit_id`, `leg`, `detail` | §3.2 admission screen's work list: which units were refused and why. Written even if empty |
 | `eligibility_dropped.parquet` | one per refused unit per process | `premise_id`, `process_id`, `unit_id`, `reason`, `detail` | Units a process refused by `min_duty`, a 0.00 `max_share` or a recovery unit's `min_viable_scale`. Written even if empty |

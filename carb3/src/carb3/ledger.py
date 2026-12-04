@@ -77,6 +77,13 @@ LEDGER_TABLES: tuple[str, ...] = (
     "disposal",
     "unit_flow",
     "capture_by_host",
+    "duty",
+)
+
+#: Columns of ``duty.parquet``: one row per (duty, period).
+DUTY_COLUMNS: tuple[str, ...] = (
+    "premise_id", "process_id", "carrier_id", "period", "quantity", "scale_index",
+    "scale_tier",
 )
 
 #: Columns of ``capture_by_host.parquet``: one row per (train, host, carrier, period).
@@ -87,7 +94,7 @@ CAPTURE_BY_HOST_COLUMNS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class Ledger:
-    """The seven output tables, long-form, one row per keyed observation."""
+    """The eight output tables, long-form, one row per keyed observation."""
 
     #: One row per ``(period, term)`` over :data:`COST_TERMS`: capex, opex, fuel, carbon and
     #: export. The terms must sum to the reported objective – that is one of the §5.3 test
@@ -112,6 +119,11 @@ class Ledger:
     capture_by_host: pd.DataFrame = field(
         default_factory=lambda: pd.DataFrame(columns=list(CAPTURE_BY_HOST_COLUMNS))
     )
+    #: D_{q,t}, the duty C1 (duty satisfaction) was built on – one row per
+    #: ``(premise_id, process_id, carrier_id, period)``. An input, not a solved value: it is
+    #: written so that the duty scale index behind each quantity (§3.8.1) and the rung that
+    #: supplied it can be read beside the pathway they shaped.
+    duty: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=list(DUTY_COLUMNS)))
 
 
 #: New capacity at or below this is solver noise, not a build.
@@ -203,7 +215,7 @@ def build_ledger(
     reference: ReferenceTables,
     tariff_override: float | None = None,
 ) -> Ledger:
-    """Decompose the solution into the seven tables above.
+    """Decompose the solution into the eight tables above.
 
     **``reference`` is the fourth argument the scaffolded signature lacked.** The three it
     named carry the *shape* of the answer and none of its prices: κ, φ and L live in
@@ -285,14 +297,37 @@ def build_ledger(
         disposal=disposal,
         unit_flow=unit_flow,
         capture_by_host=_capture_by_host_table(links, treated, periods),
+        duty=_duty_table(sets, periods),
     )
+
+
+def _duty_table(sets: ModelSets, periods: Sequence[int]) -> pd.DataFrame:
+    """D_{q,t} by duty and period, with the duty scale index that produced it (§3.8.1).
+
+    A duty whose process has no entry in ``sets.duty_scale`` (sets assembled by hand, in a
+    test) is reported at index 1 with the tier ``none``.
+    """
+    rows = []
+    for duty in sets.duties:
+        scale = sets.duty_scale.get(duty.process_id)
+        for period in periods:
+            rows.append({
+                "premise_id": duty.premise_id,
+                "process_id": duty.process_id,
+                "carrier_id": duty.carrier_id,
+                "period": int(period),
+                "quantity": float(duty.quantity[period]),
+                "scale_index": 1.0 if scale is None else float(scale.index[period]),
+                "scale_tier": "none" if scale is None else scale.tier,
+            })
+    return pd.DataFrame(rows, columns=list(DUTY_COLUMNS))
 
 
 def write_parquet(ledger: Ledger, report: RunReport, out_dir: Path) -> tuple[Path, ...]:
     """Write the ledger and the run report under ``out_dir``, returning the paths written.
 
     One directory per premise, so two premises written to the same root do not overwrite
-    each other. Eleven files: the seven ledger tables (``capture_by_host`` among them,
+    each other. Twelve files: the eight ledger tables (``capture_by_host`` among them,
     empty at a premise with no capture train), ``run_report.parquet`` – one row, the
     G1 (single-premise wall clock) measurement, the solver status and the objective –
     ``screen_dropped.parquet``, the §3.2 screen's work list, which is the table note 20
@@ -300,10 +335,10 @@ def write_parquet(ledger: Ledger, report: RunReport, out_dir: Path) -> tuple[Pat
     (:func:`carb3.build.screen_premise`). Those are not data defects: the unit is sound and
     was offered to a site that cannot fuel it, so a reader building note 20's list filters
     them out on ``leg``; ``n_units_dropped`` counts the §3.2 screen's units only and
-    ``n_units_dropped_at_premise`` these. The tenth is
+    ``n_units_dropped_at_premise`` these. The eleventh is
     ``eligibility_dropped.parquet``, the units a process refused by ``min_duty``, a 0.00
     ``max_share`` or a recovery unit's ``min_viable_scale`` (admitted units, so not in the
-    screen's list). The eleventh is ``sub_minimum_recovery.parquet``, the recovery units the LP
+    screen's list). The twelfth is ``sub_minimum_recovery.parquet``, the recovery units the LP
     built below their ``min_viable_scale`` (:func:`check_recovery_scale`). All three lists
     are written even when empty, because "nothing was dropped" is a finding too and an
     absent file cannot say it.

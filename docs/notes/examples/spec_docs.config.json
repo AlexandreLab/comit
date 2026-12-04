@@ -212,7 +212,8 @@
             "name": "Scenario",
             "entities": [
               "infrastructure_scenario",
-              "scenario_parameters"
+              "scenario_parameters",
+              "duty_scale_index"
             ]
           }
         ]

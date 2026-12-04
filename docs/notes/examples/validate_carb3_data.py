@@ -1921,6 +1921,75 @@ def check_scenario(sp: list[dict], infra: list[dict], car: list[dict]) -> Result
     return r
 
 
+DUTY_SCALE_COLUMNS = [
+    "carb3_activity", "premise_id", "process_id", "period", "scale_index",
+    "provenance", "confidence",
+]
+
+
+def check_duty_scale_index(reg: list[dict], sp: list[dict]) -> Result:
+    """BLOCKING. Spec §3.8.1, the duty scale index, and V38 (the duty scale index resolves
+    to one whole series) legs (a) to (c).
+
+    The table is read here and not through SPEC_COLUMNS because it ships with a header and
+    no rows, and an empty table has no first row to take its columns from. (a) each row
+    sets exactly one of `carb3_activity` and `premise_id`, an activity resolves against the
+    register, alone or with its `process_id`, and `scale_index` is present and not negative;
+    (b) no key repeats, and each scope carries one row for every period of
+    `scenario_parameters` and no other; (c) each scope is 1 in the first period. A premise
+    row is checked for shape only: no premise table lives under this directory.
+
+    `carb3.load._check_duty_scale_index` and `carb3.sets.resolve_duty_scale` apply the same
+    rules at run time, the second against the premise a row names.
+    """
+    r = Result("duty scale index: one scope per row, whole series, 1 in the first period")
+    path = DATA / "duty_scale_index.csv"
+    try:
+        with path.open(newline="", encoding="utf-8") as fh:
+            reader = csv.DictReader(fh)
+            header = list(reader.fieldnames or [])
+            rows = list(reader)
+    except FileNotFoundError:
+        r.fail(f"duty_scale_index.csv: not found in {DATA}")
+        return r
+    if header != DUTY_SCALE_COLUMNS:
+        r.fail(f"duty_scale_index.csv: columns differ, expected {DUTY_SCALE_COLUMNS}")
+        return r
+    periods = sorted({row["period"].strip() for row in sp if row["period"].strip()})
+    activities = {x["carb3_activity"] for x in reg}
+    reg_ap = {(x["carb3_activity"], x["process_id"]) for x in reg}
+    scopes: dict[tuple, dict[str, float]] = defaultdict(dict)
+    for i, row in enumerate(rows, start=2):
+        activity, premise = row["carb3_activity"].strip(), row["premise_id"].strip()
+        process, period = row["process_id"].strip(), row["period"].strip()
+        if bool(activity) == bool(premise):
+            r.fail(f"row {i}: set exactly one of carb3_activity and premise_id")
+            continue
+        if activity and activity not in activities:
+            r.fail(f"row {i}: carb3_activity {activity!r} not in register")
+        if activity and process and (activity, process) not in reg_ap:
+            r.fail(f"row {i}: {process!r} is not a process of {activity!r}")
+        value = _f(row["scale_index"])
+        if value is None or value < 0:
+            r.fail(f"row {i}: scale_index must be present and >= 0")
+            continue
+        scope = (activity, premise, process)
+        if period in scopes[scope]:
+            r.fail(f"row {i}: duplicate {scope + (period,)}")
+        scopes[scope][period] = value
+    for scope, values in sorted(scopes.items()):
+        missing = [p for p in periods if p not in values]
+        extra = sorted(set(values) - set(periods))
+        if missing or extra:
+            r.fail(f"{scope}: one row per period needed (missing={missing}, "
+                   f"not a period={extra})")
+        elif abs(values[periods[0]] - 1.0) > 1e-9:
+            r.fail(f"{scope}: scale_index is {values[periods[0]]:g} at {periods[0]}, "
+                   "the first period; it must be 1")
+    r.note = f"{len(rows)} rows in {len(scopes)} scopes; an empty table leaves duties flat"
+    return r
+
+
 def check_default_unit(du: list[dict], duty: list[dict], elig: list[dict],
                        unit: list[dict]) -> Result:
     """§3.16: shares sum to 1 per (activity, set, process, family); every row has an
@@ -2156,6 +2225,7 @@ def run() -> tuple[list[Result], dict[str, list[dict]]]:
         check_load_shape(tables["process_load_shape.csv"], reg),
         check_scenario(tables["scenario_parameters.csv"],
                        tables["infrastructure_scenario.csv"], car),
+        check_duty_scale_index(reg, tables["scenario_parameters.csv"]),
     ]
     if "activity_default_unit.csv" in tables:
         results.append(check_default_unit(tables["activity_default_unit.csv"], duty,

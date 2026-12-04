@@ -77,7 +77,7 @@ Label families in this document, and where each is defined:
 | `C1`–`C14` | Constraints | §5.5 |
 | `A1`–`A9` | Algorithms | §4 |
 | `S0`–`S9` | Pipeline stages | §2.1 |
-| `V1`–`V37` | Validation tests | §10 |
+| `V1`–`V38` | Validation tests | §10 |
 | `G1`–`G4` | Scale gates | §9 |
 | `D1`–`D16` | Design decisions | §1.6 |
 | `PD1`–`PD2` | Programme decisions | the [overview](2026-08-28-carb3-site-energy-system-overview.md) |
@@ -199,18 +199,18 @@ it, do not model it.
 
 ## 3. Data model
 
-*Section last updated: 2026-10-16*
+*Section last updated: 2026-12-04*
 
-**Twenty-five entities.** Every one of them is defined here in full: fields, types, units,
+**Twenty-six entities.** Every one of them is defined here in full: fields, types, units,
 keys and validation rules. Four are supplied by the CaRB3 stock model, nine by the
-modelling team, two by scenario definition, one is derived at run time, seven are optional
+modelling team, three by scenario definition, one is derived at run time, seven are optional
 per-premise intelligence, and two carry defaults and the offline archetype layer.
 
 | | Supplied by | Entities |
 |---|---|---|
 | §3.1–§3.1.3 | the CaRB3 stock model | `premise_record`, `premise_energy`, `premise_throughput`, `premise_connection` |
 | §3.2–§3.6 | the modelling team | `activity_process_register`, `activity_process_duty_profile`, `activity_process_energy_share`, `carrier`, `unit`, `unit_abatement_host`, `unit_input_output` |
-| §3.7–§3.8 | scenario definition | `infrastructure_scenario`, `scenario_parameters` |
+| §3.7–§3.8.1 | scenario definition | `infrastructure_scenario`, `scenario_parameters`, `duty_scale_index` |
 | §3.9 | derived at run time (A2) | `process_duty` |
 | §3.10–§3.15 | optional per-premise intelligence (D10) | `premise_process_detail`, `premise_process_energy`, `premise_process_unit` and companions |
 | §3.16–§3.17 | defaults and the offline layer | `activity_default_unit`, `archetype_coefficient` |
@@ -1272,11 +1272,99 @@ area-bound units and no others.
 problem builder) derives fuel CO₂ (§3.6). `scenario_parameters.csv` holds 16 `ef_` series.
 `ef_electricity_lrmf` is a second electricity series (long-run marginal) that the slice does not read.
 
+### 3.8.1 `duty_scale_index` — how a duty moves over the horizon
+
+A multiplier on the base-year duty, per period. A2 (duties and candidate units) sizes each
+duty once, from the base year (D12, one base year is read). This table says how that size
+changes in later periods, as a scenario assumption about the site's output. A row is stated
+for an activity, or for one premise, which overrides its activity. **An empty table is
+valid, and leaves every duty at its base-year size in every period.**
+
+| Field | Type | Unit | Req | Key | Validation |
+|---|---|---|---|---|---|
+| `carb3_activity` | string | — | no | PK part → `activity_process_register` | Set on an activity-wide row |
+| `premise_id` | string | — | no | PK part → `premise_record` | Set on a premise override |
+| `process_id` | string | — | no | PK part → `activity_process_register` | Blank means every process in scope that is not `standing` (§3.13) |
+| `period` | integer | — | yes | PK part | A period of the horizon (§5.1) |
+| `scale_index` | real | — | yes | — | ≥ 0. Multiplies the base-year duty: 1 leaves it unchanged, 0 removes it |
+| `provenance` | string | — | yes | — | Where the figure comes from |
+| `confidence` | enum{high, medium, low} | — | yes | — | — |
+
+**The key is `(carb3_activity, premise_id, process_id, period)`**, with blank parts as in
+§3.8. **Exactly one of `carb3_activity` and `premise_id` is set**, so a row's scope is an
+activity or a premise, either one narrowed to a single process where `process_id` is stated.
+
+**Rule (resolution).** For one premise and one of its processes, the first scope below that
+has rows supplies the series, and the rung used is reported on the duty as `scale_tier`:
+
+| Rung | Scope | `scale_tier` |
+|---|---|---|
+| 1 | the premise and the process | `premise_process` |
+| 2 | the premise, `process_id` blank | `premise` |
+| 3 | the premise's activity and the process | `activity_process` |
+| 4 | the activity, `process_id` blank | `activity` |
+| 5 | no row | `none`, and the index is 1 in every period |
+
+This is D10 (tiered site intelligence) applied to output: what is known about the site wins
+over what is assumed for its activity.
+
+**Rule (a scope is a whole series).** A scope carries one row for every period and no other
+row. The winning scope therefore supplies every period, and no series is assembled from two
+rungs. A premise override that stated 2035 alone would otherwise take the activity's values
+for the other periods without saying so.
+
+**Rule (the first period is 1).** The base-year duty is what A4 (back-solve capacity,
+carrier mix and vintage) sizes the existing plant on, and C5 (no building in the start
+year) allows nothing to be built in the first period, so a first-period index above 1 is a
+duty no plant can meet and one below 1 contradicts the measurement. Error code
+`duty_scale_base`.
+
+**Rule (standing processes).** A row with a blank `process_id` does not reach a process
+whose `process_load_shape.shape_class` is `standing` (§3.13). A cold store or a site's
+lighting runs whatever the plant makes, so rungs 2 and 4 skip it and its duty stays flat.
+Only a row that names the process scales it. A process with no `process_load_shape` row is
+not standing.
+
+**Rule (what is scaled).** The quantity of a `process_duty` row in period $t$ is its
+base-year quantity times the index its process resolves to:
+
+$$D_{q,t} = D_q^{0}\, \varsigma_{\text{proc}(q),t}$$
+
+with $D_q^{0}$ the duty A2 derives from the base year, $\text{proc}(q)$ the process the
+duty belongs to and $\varsigma$ the resolved `scale_index` ($\varsigma$ and not $s$, which is
+the share cap $s_{u,q}$ of C13, a cap is not routed through a consumer). Three consequences:
+
+- **A mass duty scales with the process that makes the product.** A cement works' duty on
+  `cement` takes `cement_grinding`'s series.
+- **A process with no duty is not scaled, and follows through C8 (carrier balance).** A
+  clinker kiln presents no duty (D16, an internal product is a carrier and not a duty). When
+  the cement duty falls, the grinder draws less clinker and the balance lowers the kiln's
+  output with it. A premise row naming such a process would scale nothing and is rejected,
+  error code `duty_scale_no_duty`.
+- **Nothing read from the base year is scaled.** Existing capacity, the carrier mix and
+  vintage of A4, and the recovery unit size screen of §3.5 keep their base-year values. A
+  duty that grows past the existing plant is met by building from the second period on.
+
+**The index is the only route by which a later year's output enters the model.** Rows of
+`premise_energy` and `premise_throughput` at years other than the base year are history
+and are never read (V25, history is never read). An announced change to named plant, a
+line closing or a unit being replaced, is C7 (known changes); the index states the demand
+and says nothing about which plant meets it.
+
+Rows that fail at load carry `duty_scale_scope` (both or neither of the two scope fields),
+`duty_scale_value`, `duty_scale_period`, `duty_scale_duplicate`, `duty_scale_activity` or
+`duty_scale_process`. Rows that fail against a premise carry `duty_scale_incomplete`,
+`duty_scale_base`, `duty_scale_unknown_process` (a premise row naming a process the premise
+does not run at the base year) or `duty_scale_no_duty`. V38 (the duty scale index resolves
+to one whole series) asserts all of it.
+
 ### 3.9 `process_duty`
 
 What a premise must produce, per period. Derived at run time by A2 from
 `activity_process_register` and `activity_process_duty_profile`, refined by any
-per-premise intelligence that exists (D10).
+per-premise intelligence that exists (D10). **The base year fixes each duty's size and
+§3.8.1's `duty_scale_index` moves it from period to period**; with no index row the
+quantity is the same in every period.
 
 | Field | Type | Unit | Req | Key | Validation |
 |---|---|---|---|---|---|
@@ -1284,7 +1372,8 @@ per-premise intelligence that exists (D10).
 | `process_id` | string | — | yes | PK part | → `activity_process_register`, on the pair `(premise_record.carb3_activity, process_id)` |
 | `period` | integer | — | yes | PK part | Period index, not a calendar year |
 | `carrier_id` | string | — | yes | → `carrier` | What the duty is *for* |
-| `quantity` | real | PJ/yr or Mt/yr | yes | — | ≥ 0. Unit follows `carrier.denominator_kind` |
+| `quantity` | real | PJ/yr or Mt/yr | yes | — | ≥ 0. Unit follows `carrier.denominator_kind`. The base-year quantity times the period's `scale_index` (§3.8.1) |
+| `scale_tier` | enum{premise_process, premise, activity_process, activity, none} | — | yes | — | The rung of §3.8.1 that supplied the period's index |
 | `grade_rank` | integer | — | no | → `carrier` | Required where the carrier is gradeable |
 | `evidence_tier` | enum{site_known, named_set, activity_default} | — | yes | — | D10 |
 
@@ -1814,7 +1903,7 @@ would change a premise's answer without changing any input the reader can see.
 
 ## 4. Algorithms
 
-*Section last updated: 2026-10-07*
+*Section last updated: 2026-12-04*
 
 > **Partially written.** The numbered pseudocode for A1–A9 is outstanding; the delivery plan
 > names its owner. What each algorithm is responsible for, and the two rules that were open
@@ -1825,7 +1914,7 @@ Nine algorithms run the pipeline of §2.1. A1–A9 map onto the stages S1–S9 o
 | # | Algorithm | Responsibility |
 |---|---|---|
 | A1 | Ingest and validate premise records | Accept a premise record and its companions, apply the load-scope validation of §10, reject with reasons. **Resolve the base year (D12), apply §3.1.1's substitution ladder, and report `duplicate_year_row`, `profile_year_unmatched` and `emissions_year_unmatched`. `missing_throughput` is raised only for a `product` carrier with `may_export` true (D16); an internal product's throughput row is evidence, so its absence is reported, not rejected** |
-| A2 | Expand premise to duties and candidate units | Resolve the process set, **size each process from §3.3.1's shares or §3.10.1's sub-meters**, produce `process_duty` rows, and resolve the **candidate unit set** from `unit_eligibility` — including the `min_duty` screening that keeps minimum viable scale out of the LP. **Reads only the `premise_process_detail` rows valid at the base year (§3.10). A process whose unit's primary output is a `product` with `may_export` false produces no duty row (D16, §3.9); its candidate units are resolved as usual and its activity is left to C8 (carrier balance)** |
+| A2 | Expand premise to duties and candidate units | Resolve the process set, **size each process from §3.3.1's shares or §3.10.1's sub-meters**, produce `process_duty` rows, **one per period, the base-year quantity times the `duty_scale_index` series the process resolves to (§3.8.1)**, and resolve the **candidate unit set** from `unit_eligibility` — including the `min_duty` screening that keeps minimum viable scale out of the LP. **Reads only the `premise_process_detail` rows valid at the base year (§3.10). A process whose unit's primary output is a `product` with `may_export` false produces no duty row (D16, §3.9); its candidate units are resolved as usual and its activity is left to C8 (carrier balance)** |
 | A3 | Allocate premise energy onto carriers | Split metered energy across carriers. It does **not** allocate energy across processes: the carrier balance decides that. **Reads the base year only; history rows are carried to reporting untouched** |
 | A4 | Back-solve implied capacity, carrier mix and vintage | Turn metered energy into installed unit capacity, the mix of carriers each unit burns (§4.1), and plant age under D11. **Back-solves from the base year only, reads only base-year-valid process rows, and carries a substituted carrier vintage into the mix evidence. Where a process has no duty (D16), the `premise_throughput` evidence row is what the utilisation and implied-output checks of §5.1 are run against** |
 | A5 | Apply the scenario | Attach prices, carbon price, infrastructure availability and the archetype coefficients ψ, β, χ, ε |
@@ -1877,7 +1966,7 @@ model wants it or not.
 
 ## 5. The optimisation model
 
-*Section last updated: 2026-10-07*
+*Section last updated: 2026-12-04*
 
 **This section is authoritative.** Everything else serves it.
 
@@ -2043,7 +2132,7 @@ expressible.
 
 | Symbol | From | Meaning |
 |---|---|---|
-| $D_{q,t}$ | `process_duty` | Duty quantity |
+| $D_{q,t}$ | `process_duty` | Duty quantity: the base-year duty times the period's duty scale index (§3.8.1) |
 | $\iota_{u,c,\theta}$ | `unit_input_output.coefficient` | Signed coefficient of $u$ for $c$ in role $\theta$. A unit may hold one row per role on a carrier, which is how a store and a fired capture train are written (§3.6) |
 | $\theta \in \Theta_{u,c}$ | `unit_input_output.role` | A §3.6 role, and the set of roles $u$ holds on $c$ |
 | $\Theta^{-}_{u,c}$ | `unit_input_output.role` | The **consuming** roles in $\Theta_{u,c}$ — `fuel_input`, `aux_input`, `emission_input`. Used by §3.6's A6 derivation, which must not read a unit's *output* rows on a carrier it also burns. The superscript is a restriction of $\Theta_{u,c}$, not a second symbol |
@@ -2734,7 +2823,7 @@ degeneracy that would otherwise let the solver report either of two equal-cost a
 
 ## 10. Validation
 
-*Section last updated: 2026-10-07*
+*Section last updated: 2026-12-04*
 
 ### 10.1 Scopes
 
@@ -2777,6 +2866,10 @@ lineage table the data migration produces (Group B): every source row has exactl
 disposition — collapsed into a unit with a carrier binding, preserved as a unit, or dropped
 with a reason. V1b compares through that table and nothing else, so a row it drops is
 absent from both sides and a row it maps is compared unit for unit.
+
+**The duties.** Both sides are run on the same demand in every period. `duty_scale_index`
+(§3.8.1) is set so that $D_{q,t}$ equals the demand the R run was given; an empty table
+reproduces a run whose demand is flat.
 
 **What is compared, and how closely.** Objective per site, and energy per carrier per
 period summed over the site. Which constraints bind is not compared: no row mapping exists
@@ -2827,6 +2920,7 @@ pass mark.
 | **V35** | premise | yes | **A cap is not routed through a consumer (C13, §5.5).** On fixtures where a capped unit's output pays to launder: (a) with C13 off the unit exceeds its share, so the fixture bites; (b) with C13 on, its own dispatch plus its traced energy in the duty stays within $s\,D$; (c) a 0.00 prohibition blocks routing into its own process but not into another; (d) the route through a capped unit's reject heat, into a unit drawing its reject carrier, is closed as well as the $z^{\circ}$ one; (e) a consumer's output carries the capped unit's energy at $\eta_w$, never its ambient gain; (f) the energy follows a consumer's by-products, not only its primary output; (g) an uncapped use (export, disposal, another duty) absorbs it rather than barring the unit; (h) a release with no duty is followed through to the barred duty; (i) output is read net, so a store is never a source; (j) a premise with nothing traced builds no C13 variable or row. Failure names the unit and the duty |
 | **V36** | load | yes | **Reject heat by source class (§3.4, §3.5).** (a) every `reject` row lands on a reject source class or on `heat_lt60`, and each class carrier is `intermediate`, not gradeable, `energy`, `may_dispose` true and `may_import` and `may_export` false; (b) every class is made by at least one `reject` row and drawn by at least one recovery unit, except the classes §3.4's table leaves without one, which nothing may draw; (c) a recovery unit draws exactly one class, and unless it takes a work input its `grade_out` is no hotter than the band §3.4 allows for that class; (d) a recovery unit carries a positive `min_viable_scale` stated in PJ/yr of the class it draws. Failure names the unit or the class |
 | **V37** | load + premise | yes | **A capture rate is a fraction of its hosts' streams (§3.6, C14).** At load: (a) every `emission_input` row on an `abatement` unit lies in $[-1, 0)$, an `abatement` unit with any coefficient rows holds at least one such rate, and the emission-coefficient band skips exactly those rows and no others; (b) each carrier a train holds a rate on is produced by at least one of its hosts, with fuel CO₂ re-derived from the hosts' burnt `primary`, non-`is_indirect` carriers and their `biogenic_fraction` as A6 does. After the solve (§5.7, check 6): (c) no train captures more of a carrier than $\nu$ times its hosts' gross production; (d) within one host the captured streams stand in that host's production proportions; (e) the trains on one host treat at most its activity in total; (f) the reported biogenic credit equals $10^{-3}\pi_t\sum\Gamma$ on the `zero_rated` carriers. Failure names the train, the carrier and the leg |
+| **V38** | load + premise | yes | **The duty scale index resolves to one whole series (§3.8.1).** At load: (a) every row sets exactly one of `carb3_activity` and `premise_id`, an activity resolves against `activity_process_register`, alone or with its `process_id`, and `scale_index` is present and ≥ 0; (b) no key repeats, and every scope carries one row per period and no other; (c) every scope is 1 in the first period. Per premise: (d) each duty's series comes from exactly one rung of §3.8.1, reported as `scale_tier`, and a row with a blank `process_id` reaches no `standing` process; (e) a premise row names a process the premise runs at the base year and that presents a duty; (f) with the table empty, every §5.3 parameter and the solution are identical to 1e-9 to a run in which every duty is flat, and no base-year quantity (existing capacity, the A4 back-solve) moves under any index. Failure names the scope |
 
 **V20's five legs.**
 
@@ -2876,6 +2970,8 @@ write. Its scope is the whole built problem, not just A3 and A4: the archetype m
   recovery unit minimum size       ───▶ V36 (d)           load
   capture rates on a train         ───▶ V37 (a)-(b)       load
   a train treats its hosts (C14)   ───▶ V37 (c)-(f)       premise
+  duty scale index, the table      ───▶ V38 (a)-(c)       load
+  duty scale index, resolution     ───▶ V38 (d)-(f)       premise
   archetype coefficients ψ/β/χ/ε   ───▶ V20 (a)           load
   hybrid unit bill of materials    ───▶ V20 (b)           load
   hybrid unit capex levelisation   ───▶ V20 (c)           load
