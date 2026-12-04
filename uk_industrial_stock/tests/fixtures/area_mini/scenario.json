@@ -1,0 +1,747 @@
+{
+  "area_wkt": "POLYGON ((510350 409950, 509950 409950, 509950 410250, 510350 410250, 510350 409950))",
+  "buildings": [
+    {
+      "building_id": "osm:w1001",
+      "footprint_area_m2": 2400.0,
+      "footprint_wkt": "POLYGON ((510080 410020, 510080 410060, 510020 410060, 510020 410020, 510080 410020))",
+      "height_m": 10.0,
+      "in_osm": true,
+      "inside_landuse_industrial": true,
+      "osm_tags": {
+        "building": "industrial",
+        "name": "Humber Clinker Works"
+      },
+      "role": "shed_prtr",
+      "toid": "osgb5000000000001",
+      "toid_point": [
+        510050.0,
+        410040.0
+      ]
+    },
+    {
+      "building_id": "osm:w1002",
+      "footprint_area_m2": 1800.0,
+      "footprint_wkt": "POLYGON ((510190 410020, 510190 410040, 510100 410040, 510100 410020, 510190 410020))",
+      "height_m": 7.0,
+      "in_osm": true,
+      "inside_landuse_industrial": true,
+      "osm_tags": {
+        "building": "industrial",
+        "name": "Riverside Units"
+      },
+      "role": "terrace_voa",
+      "toid": "osgb5000000000002",
+      "toid_point": [
+        510145.0,
+        410030.0
+      ]
+    },
+    {
+      "building_id": "osm:w1003",
+      "footprint_area_m2": 600.0,
+      "footprint_wkt": "POLYGON ((510050 410100, 510050 410120, 510020 410120, 510020 410100, 510050 410100))",
+      "height_m": 12.5,
+      "in_osm": true,
+      "inside_landuse_industrial": true,
+      "osm_tags": {
+        "building": "industrial",
+        "building:levels": "3"
+      },
+      "role": "works_levels",
+      "toid": "osgb5000000000003",
+      "toid_point": [
+        510035.0,
+        410110.0
+      ]
+    },
+    {
+      "building_id": "osm:w1004",
+      "footprint_area_m2": 1500.0,
+      "footprint_wkt": "POLYGON ((510150 410100, 510150 410130, 510100 410130, 510100 410100, 510150 410100))",
+      "height_m": 9.0,
+      "in_osm": true,
+      "inside_landuse_industrial": true,
+      "osm_tags": {
+        "building": "yes"
+      },
+      "role": "unrecorded_shed",
+      "toid": "osgb5000000000004",
+      "toid_point": [
+        510125.0,
+        410115.0
+      ]
+    },
+    {
+      "building_id": "osm:w1005",
+      "footprint_area_m2": 3000.0,
+      "footprint_wkt": "POLYGON ((510280 410020, 510280 410070, 510220 410070, 510220 410020, 510280 410020))",
+      "height_m": 11.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "warehouse"
+      },
+      "role": "warehouse_epc",
+      "toid": "osgb5000000000005",
+      "toid_point": [
+        510250.0,
+        410045.0
+      ]
+    },
+    {
+      "building_id": "osm:w1006",
+      "footprint_area_m2": 2000.0,
+      "footprint_wkt": "POLYGON ((510270 410100, 510270 410140, 510220 410140, 510220 410100, 510270 410100))",
+      "height_m": 8.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "industrial",
+        "name": "Wold Dairy"
+      },
+      "role": "food_factory",
+      "toid": "osgb5000000000006",
+      "toid_point": [
+        510245.0,
+        410120.0
+      ]
+    },
+    {
+      "building_id": "osm:w1007",
+      "footprint_area_m2": 100.0,
+      "footprint_wkt": "POLYGON ((510220 410160, 510220 410170, 510210 410170, 510210 410160, 510220 410160))",
+      "height_m": 6.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "house"
+      },
+      "role": "house_a",
+      "toid": "osgb5000000000007",
+      "toid_point": [
+        510215.0,
+        410165.0
+      ]
+    },
+    {
+      "building_id": "osm:w1008",
+      "footprint_area_m2": 100.0,
+      "footprint_wkt": "POLYGON ((510235 410160, 510235 410170, 510225 410170, 510225 410160, 510235 410160))",
+      "height_m": 6.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "house"
+      },
+      "role": "house_b",
+      "toid": "osgb5000000000008",
+      "toid_point": [
+        510230.0,
+        410165.0
+      ]
+    },
+    {
+      "building_id": "osm:w1009",
+      "footprint_area_m2": 900.0,
+      "footprint_wkt": "POLYGON ((510190 410160, 510190 410190, 510160 410190, 510160 410160, 510190 410160))",
+      "height_m": 9.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "office",
+        "building:levels": "2"
+      },
+      "role": "office",
+      "toid": "osgb5000000000009",
+      "toid_point": [
+        510175.0,
+        410175.0
+      ]
+    },
+    {
+      "building_id": "osmap:0010",
+      "footprint_area_m2": 600.0,
+      "footprint_source": "os_openmap_local",
+      "footprint_wkt": "POLYGON ((510090 410160, 510090 410180, 510060 410180, 510060 410160, 510090 410160))",
+      "height_m": 7.5,
+      "in_osm": false,
+      "inside_landuse_industrial": false,
+      "osm_tags": null,
+      "role": "os_only_shed",
+      "toid": "osgb5000000000010",
+      "toid_point": [
+        510075.0,
+        410170.0
+      ]
+    },
+    {
+      "building_id": "osm:w1011",
+      "footprint_area_m2": 400.0,
+      "footprint_wkt": "POLYGON ((510120 410160, 510120 410180, 510100 410180, 510100 410160, 510120 410160))",
+      "height_m": 6.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "industrial"
+      },
+      "role": "scu_pair_west",
+      "scu_with": 12,
+      "toid": "osgb5000000000011",
+      "toid_point": [
+        510110.0,
+        410170.0
+      ]
+    },
+    {
+      "building_id": "osm:w1012",
+      "footprint_area_m2": 400.0,
+      "footprint_wkt": "POLYGON ((510140 410160, 510140 410180, 510120 410180, 510120 410160, 510140 410160))",
+      "height_m": 6.0,
+      "in_osm": true,
+      "inside_landuse_industrial": false,
+      "osm_tags": {
+        "building": "industrial"
+      },
+      "role": "scu_pair_east",
+      "scu_with": 11,
+      "toid": "osgb5000000000012",
+      "toid_point": [
+        510130.0,
+        410170.0
+      ]
+    },
+    {
+      "building_id": "osm:w1013",
+      "footprint_area_m2": 16.0,
+      "footprint_wkt": "POLYGON ((510194 410100, 510194 410104, 510190 410104, 510190 410100, 510194 410100))",
+      "height_m": 3.0,
+      "in_osm": true,
+      "inside_landuse_industrial": true,
+      "osm_tags": {
+        "building": "shed"
+      },
+      "role": "hut",
+      "toid": "osgb5000000000013",
+      "toid_point": [
+        510192.0,
+        410102.0
+      ]
+    }
+  ],
+  "business_counts": [
+    {
+      "count": 1,
+      "msoa_code": "E02000001",
+      "sic_code": "23510",
+      "size_band": "50-99"
+    },
+    {
+      "count": 10,
+      "msoa_code": "E02000001",
+      "sic_code": "25620",
+      "size_band": "0-4"
+    },
+    {
+      "count": 5,
+      "msoa_code": "E02000001",
+      "sic_code": "10510",
+      "size_band": "0-4"
+    },
+    {
+      "count": 1,
+      "msoa_code": "E02000002",
+      "sic_code": "10510",
+      "size_band": "20-49"
+    },
+    {
+      "count": 1,
+      "msoa_code": "E02000002",
+      "sic_code": "52103",
+      "size_band": "10-19"
+    }
+  ],
+  "crs": "EPSG:27700",
+  "description": "Synthetic end-to-end area; see tests/fixtures/make_area_mini.py",
+  "geography": {
+    "lad": {
+      "code": "E06000013",
+      "wkt": "POLYGON ((510300 410000, 510300 410200, 510000 410200, 510000 410000, 510300 410000))"
+    },
+    "lsoa": [
+      {
+        "code": "E01000001",
+        "msoa": "E02000001",
+        "wkt": "POLYGON ((510150 410000, 510150 410200, 510000 410200, 510000 410000, 510150 410000))"
+      },
+      {
+        "code": "E01000002",
+        "msoa": "E02000002",
+        "wkt": "POLYGON ((510300 410000, 510300 410200, 510150 410200, 510150 410000, 510300 410000))"
+      }
+    ],
+    "msoa": [
+      {
+        "code": "E02000001",
+        "wkt": "POLYGON ((510150 410000, 510150 410200, 510000 410200, 510000 410000, 510150 410000))"
+      },
+      {
+        "code": "E02000002",
+        "wkt": "POLYGON ((510300 410000, 510300 410200, 510150 410200, 510150 410000, 510300 410000))"
+      }
+    ]
+  },
+  "ground_m": 5.0,
+  "landuse": [
+    {
+      "kind": "industrial",
+      "landuse_id": "osm:w2000",
+      "wkt": "POLYGON ((510200 410000, 510200 410150, 510000 410150, 510000 410000, 510200 410000))"
+    }
+  ],
+  "records": [
+    {
+      "activity_code": "23.51",
+      "activity_scheme": "nace",
+      "activity_text": "Manufacture of cement",
+      "building_id": "osm:w1001",
+      "co2_t": 410000.0,
+      "employees": 85,
+      "licence_tier": "open",
+      "postcode": "DN40 1AA",
+      "record_id": "prtr:UK_MINI_0001",
+      "source": "uk_prtr_2023",
+      "x": 510050.0,
+      "y": 410040.0
+    },
+    {
+      "activity_code": "Cement",
+      "activity_scheme": "naei_sector",
+      "activity_text": "Humber Clinker Works",
+      "building_id": "osm:w1001",
+      "co2_t": 405000.0,
+      "licence_tier": "open",
+      "postcode": "DN40 1AA",
+      "record_id": "naei:MINI1",
+      "source": "naei_point_sources_2023",
+      "x": 510050.0,
+      "y": 410040.0
+    },
+    {
+      "activity_code": "Cement",
+      "activity_scheme": "naei_sector",
+      "activity_text": "Humber Clinker Works",
+      "building_id": "osm:w1001",
+      "licence_tier": "open",
+      "postcode": "DN40 1AA",
+      "record_id": "ets:MINI-1",
+      "source": "uk_ets_allocation",
+      "x": 510050.0,
+      "y": 410040.0
+    },
+    {
+      "activity_code": "096/IF3",
+      "activity_scheme": "scat_pd",
+      "activity_text": "Workshop and premises",
+      "building_id": "osm:w1002",
+      "floor_area_m2": 560.0,
+      "licence_tier": "restricted",
+      "postcode": "DN40 1AA",
+      "record_id": "voa:1001",
+      "source": "voa_rating_list_2023",
+      "x": 510145.0,
+      "y": 410030.0
+    },
+    {
+      "activity_code": "096/IF3",
+      "activity_scheme": "scat_pd",
+      "activity_text": "Workshop and premises",
+      "building_id": "osm:w1002",
+      "floor_area_m2": 575.0,
+      "licence_tier": "restricted",
+      "postcode": "DN40 1AA",
+      "record_id": "voa:1002",
+      "source": "voa_rating_list_2023",
+      "x": 510145.0,
+      "y": 410030.0
+    },
+    {
+      "activity_code": "096/IF3",
+      "activity_scheme": "scat_pd",
+      "activity_text": "Workshop and premises",
+      "building_id": "osm:w1002",
+      "floor_area_m2": 575.0,
+      "licence_tier": "restricted",
+      "postcode": "DN40 1AA",
+      "record_id": "voa:1003",
+      "source": "voa_rating_list_2023",
+      "x": 510145.0,
+      "y": 410030.0
+    },
+    {
+      "activity_code": "217/IW",
+      "activity_scheme": "scat_pd",
+      "activity_text": "Warehouse and premises",
+      "building_id": "osm:w1005",
+      "floor_area_m2": 2850.0,
+      "licence_tier": "restricted",
+      "postcode": "DN40 2BB",
+      "record_id": "voa:1004",
+      "source": "voa_rating_list_2023",
+      "x": 510250.0,
+      "y": 410045.0
+    },
+    {
+      "activity_code": "095/IF",
+      "activity_scheme": "scat_pd",
+      "activity_text": "Factory and premises",
+      "building_id": "osm:w1006",
+      "floor_area_m2": 1900.0,
+      "licence_tier": "restricted",
+      "postcode": "DN40 2BB",
+      "record_id": "voa:1005",
+      "source": "voa_rating_list_2023",
+      "x": 510245.0,
+      "y": 410120.0
+    },
+    {
+      "activity_code": "203/CO",
+      "activity_scheme": "scat_pd",
+      "activity_text": "Offices and premises",
+      "building_id": "osm:w1009",
+      "floor_area_m2": 1710.0,
+      "licence_tier": "restricted",
+      "postcode": "DN40 2BB",
+      "record_id": "voa:1006",
+      "source": "voa_rating_list_2023",
+      "x": 510175.0,
+      "y": 410175.0
+    },
+    {
+      "activity_code": "B8 Storage or Distribution",
+      "activity_scheme": "epc_type",
+      "activity_text": "Warehouse",
+      "building_id": "osm:w1005",
+      "floor_area_m2": 2800.0,
+      "licence_tier": "open",
+      "postcode": "DN40 2BB",
+      "record_id": "epc:B8-0001",
+      "source": "epc_nondomestic",
+      "uprn": 100000000009,
+      "x": 510250.0,
+      "y": 410045.0
+    },
+    {
+      "activity_code": "B2 to B7 General Industrial and Special Industrial Groups",
+      "activity_scheme": "epc_type",
+      "activity_text": "Dairy",
+      "building_id": "osm:w1006",
+      "floor_area_m2": 1950.0,
+      "licence_tier": "open",
+      "postcode": "DN40 2BB",
+      "record_id": "epc:B2-0002",
+      "source": "epc_nondomestic",
+      "uprn": 100000000013,
+      "x": 510245.0,
+      "y": 410120.0
+    },
+    {
+      "activity_code": "B2 to B7 General Industrial and Special Industrial Groups",
+      "activity_scheme": "epc_type",
+      "activity_text": "Works",
+      "building_id": "osm:w1003",
+      "floor_area_m2": 1700.0,
+      "licence_tier": "open",
+      "postcode": "DN40 1AA",
+      "record_id": "epc:B2-0003",
+      "source": "epc_nondomestic",
+      "uprn": 100000000007,
+      "x": 510035.0,
+      "y": 410110.0
+    },
+    {
+      "activity_code": "Milk and milk products",
+      "activity_scheme": "fsa",
+      "activity_text": "Wold Dairy",
+      "building_id": "osm:w1006",
+      "licence_tier": "open",
+      "postcode": "DN40 2BB",
+      "record_id": "fsa:approved:UK-MINI-001",
+      "source": "fsa_approved_establishments",
+      "x": 510245.0,
+      "y": 410120.0
+    },
+    {
+      "activity_code": "Manufacturers/packers",
+      "activity_scheme": "fsa",
+      "activity_text": "Wold Dairy",
+      "building_id": "osm:w1006",
+      "licence_tier": "open",
+      "postcode": "DN40 2BB",
+      "record_id": "fsa:fhrs:9001",
+      "source": "fsa_fhrs",
+      "x": 510245.0,
+      "y": 410120.0
+    },
+    {
+      "activity_code": "Restaurant/Cafe/Canteen",
+      "activity_scheme": "fsa",
+      "activity_text": "Office canteen",
+      "building_id": "osm:w1009",
+      "licence_tier": "open",
+      "postcode": "DN40 2BB",
+      "record_id": "fsa:fhrs:9002",
+      "source": "fsa_fhrs",
+      "x": 510175.0,
+      "y": 410175.0
+    }
+  ],
+  "roof_plant": {
+    "above_roof_m": 3.0,
+    "building_id": "osm:w1001",
+    "x": 510050.5,
+    "y": 410040.5
+  },
+  "uprns": [
+    {
+      "building_id": "osm:w1001",
+      "point_inside_building": true,
+      "toid": "osgb5000000000001",
+      "uprn": 100000000001,
+      "x": 510050.0,
+      "y": 410040.0
+    },
+    {
+      "building_id": "osm:w1002",
+      "point_inside_building": true,
+      "toid": "osgb5000000000002",
+      "uprn": 100000000002,
+      "x": 510118.0,
+      "y": 410030.0
+    },
+    {
+      "building_id": "osm:w1002",
+      "point_inside_building": true,
+      "toid": "osgb5000000000002",
+      "uprn": 100000000003,
+      "x": 510136.0,
+      "y": 410030.0
+    },
+    {
+      "building_id": "osm:w1002",
+      "point_inside_building": true,
+      "toid": "osgb5000000000002",
+      "uprn": 100000000004,
+      "x": 510154.0,
+      "y": 410030.0
+    },
+    {
+      "building_id": "osm:w1002",
+      "point_inside_building": true,
+      "toid": "osgb5000000000002",
+      "uprn": 100000000005,
+      "x": 510172.0,
+      "y": 410030.0
+    },
+    {
+      "building_id": "osm:w1003",
+      "point_inside_building": true,
+      "toid": "osgb5000000000003",
+      "uprn": 100000000006,
+      "x": 510030.0,
+      "y": 410110.0
+    },
+    {
+      "building_id": "osm:w1003",
+      "point_inside_building": false,
+      "toid": "osgb5000000000003",
+      "uprn": 100000000007,
+      "x": 510040.0,
+      "y": 410123.0
+    },
+    {
+      "building_id": "osm:w1004",
+      "point_inside_building": true,
+      "toid": "osgb5000000000004",
+      "uprn": 100000000008,
+      "x": 510125.0,
+      "y": 410115.0
+    },
+    {
+      "building_id": "osm:w1005",
+      "point_inside_building": true,
+      "toid": "osgb5000000000005",
+      "uprn": 100000000009,
+      "x": 510232.0,
+      "y": 410045.0
+    },
+    {
+      "building_id": "osm:w1005",
+      "point_inside_building": true,
+      "toid": "osgb5000000000005",
+      "uprn": 100000000010,
+      "x": 510244.0,
+      "y": 410045.0
+    },
+    {
+      "building_id": "osm:w1005",
+      "point_inside_building": true,
+      "toid": "osgb5000000000005",
+      "uprn": 100000000011,
+      "x": 510256.0,
+      "y": 410045.0
+    },
+    {
+      "building_id": "osm:w1005",
+      "point_inside_building": true,
+      "toid": "osgb5000000000005",
+      "uprn": 100000000012,
+      "x": 510268.0,
+      "y": 410045.0
+    },
+    {
+      "building_id": "osm:w1006",
+      "point_inside_building": true,
+      "toid": "osgb5000000000006",
+      "uprn": 100000000013,
+      "x": 510245.0,
+      "y": 410120.0
+    },
+    {
+      "building_id": "osm:w1007",
+      "point_inside_building": true,
+      "toid": "osgb5000000000007",
+      "uprn": 100000000014,
+      "x": 510215.0,
+      "y": 410165.0
+    },
+    {
+      "building_id": "osm:w1008",
+      "point_inside_building": true,
+      "toid": "osgb5000000000008",
+      "uprn": 100000000015,
+      "x": 510230.0,
+      "y": 410165.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000016,
+      "x": 510162.73,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000017,
+      "x": 510165.45,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000018,
+      "x": 510168.18,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000019,
+      "x": 510170.91,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000020,
+      "x": 510173.64,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000021,
+      "x": 510176.36,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000022,
+      "x": 510179.09,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000023,
+      "x": 510181.82,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000024,
+      "x": 510184.55,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osm:w1009",
+      "point_inside_building": true,
+      "toid": "osgb5000000000009",
+      "uprn": 100000000025,
+      "x": 510187.27,
+      "y": 410175.0
+    },
+    {
+      "building_id": "osmap:0010",
+      "point_inside_building": true,
+      "toid": "osgb5000000000010",
+      "uprn": 100000000026,
+      "x": 510075.0,
+      "y": 410170.0
+    },
+    {
+      "building_id": "osm:w1011",
+      "point_inside_building": true,
+      "toid": "osgb5000000000011",
+      "uprn": 100000000027,
+      "x": 510106.67,
+      "y": 410170.0
+    },
+    {
+      "building_id": "osm:w1011",
+      "point_inside_building": true,
+      "toid": "osgb5000000000011",
+      "uprn": 100000000028,
+      "x": 510113.33,
+      "y": 410170.0
+    },
+    {
+      "building_id": "osm:w1012",
+      "point_inside_building": true,
+      "toid": "osgb5000000000012",
+      "uprn": 100000000029,
+      "x": 510126.67,
+      "y": 410170.0
+    },
+    {
+      "building_id": "osm:w1012",
+      "point_inside_building": true,
+      "toid": "osgb5000000000012",
+      "uprn": 100000000030,
+      "x": 510133.33,
+      "y": 410170.0
+    }
+  ]
+}

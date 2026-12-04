@@ -149,7 +149,7 @@ Lookup files and their columns are fixed in task 7 and task 8.
   - **Verify:** the write-up exists and states each number with its source.
   - **Depends on:** Human 1 and Human 2.
 
-- [ ] **Task 1. Scaffold the project**
+- [x] **Task 1. Scaffold the project** (done 2026-12-04; see "As built" below)
   - **Files:** `pyproject.toml`, `.python-version`, `.gitignore`, `Makefile`,
     `src/ukis/__init__.py`, `src/ukis/cli.py` (stub), `tests/test_smoke.py`, `../Makefile`.
   - **Test first:** `test_smoke.py::test_cli_help` runs `ukis --help` through the CLI's
@@ -179,7 +179,7 @@ Lookup files and their columns are fixed in task 7 and task 8.
     D18).
   - **Depends on:** PR #99 merged.
 
-- [ ] **Task 2. Source manifest and fetcher**
+- [x] **Task 2. Source manifest and fetcher** (done 2026-12-04)
   - **Files:** `src/ukis/manifest.py`, `src/ukis/paths.py`, `config/pilot.toml`,
     `config/sources/*.toml` (one per open source in 02 that the pilot uses: Geofabrik Lincolnshire (`geofabrik_lincolnshire`, about 43 MB; the GB extract
     joins at milestone 2, eng review D13),
@@ -214,7 +214,7 @@ Lookup files and their columns are fixed in task 7 and task 8.
   - **Verify:** the three tests fail before (no module) and pass after.
   - **Depends on:** task 1.
 
-- [ ] **Task 3. Schemas, GeoParquet IO and the pilot area**
+- [x] **Task 3. Schemas, GeoParquet IO and the pilot area** (done 2026-12-04)
   - **Files:** `src/ukis/schemas.py`, `src/ukis/io.py`, `src/ukis/area.py`,
     `tests/test_io.py`, `tests/test_area.py`, `tests/fixtures/lads_mini.gpkg`.
   - **Test first:**
@@ -234,7 +234,7 @@ Lookup files and their columns are fixed in task 7 and task 8.
     group size.
   - **Verify:** the tests fail before and pass after; full suite passes.
   - **Depends on:** task 2.
-- [ ] **Task 3b. Synthetic end-to-end area** (eng review D10)
+- [x] **Task 3b. Synthetic end-to-end area** (eng review D10; done 2026-12-04)
   - **Files:** `tests/fixtures/make_area_mini.py`, `tests/fixtures/area_mini/` (its output,
     committed), `tests/test_e2e.py`.
   - **Test first:** `test_e2e.py` runs every implemented step on `area_mini` in the `open`
@@ -259,6 +259,35 @@ Lookup files and their columns are fixed in task 7 and task 8.
     before the lanes start (eng review D14). Then
     the primary session runs `make fetch-pilot` once, filling `$UKIS_DATA_ROOT/raw/` for
     every lane (eng review D7), and the lanes start.
+
+#### As built: where tasks 1 to 3b differ from the text above
+
+- **rasterio is pinned below 1.5.** rasterio 1.5 ships macOS arm64 wheels for macOS 15
+  only, and this machine runs 14.4. `[tool.uv] no-build-package` stops any geospatial
+  package from silently compiling against a GDAL that is not there.
+- **`ukis register <id> <files>`** was added (task 2). A manual source (VOA, EPC, ONSUD and
+  the others without a scripted download) is placed into the raw store through the same
+  atomic, checksummed path as a download, so Human 1, 2 and 5's files are read exactly like
+  fetched ones.
+- **Source configs carry a `method`**: `http` (two gov.uk assets and the Geofabrik
+  extract), `os_downloads` (six OS products, checked against the publisher's size and md5),
+  or `manual` (the rest, each with its landing page). The lane that writes a manual
+  source's loader also scripts its download where it can.
+- **`io.write_table(frame, name, tier)`** takes the build tier, not the area: the tier
+  decides the directory (eng review D6), and the area is not needed to write.
+- **`lads_mini.gpkg` is not committed.** The area tests build their tiny boundaries in the
+  test, because GeoPackage files carry timestamps and would break byte-reproducibility.
+- **`ukis.steps` fixes the step interface** for the lanes: a module `ukis.steps.stepNN_*`
+  with `run(ctx)`, where `ctx.raw(source_id)` returns the source's directory (the locked
+  vintage in a real run, `tests/fixtures/area_mini/raw/<id>` in the end-to-end test). The
+  execution order puts height (step 07) before linking (step 05), per D8.
+- **`area_mini` is 300 m by 200 m**, not 100 by 100, to hold 13 footprints. It writes raw
+  files only in layouts already confirmed against real data (OSM PBF, UK PRTR, the LiDAR
+  rasters); the other sources' content is in `scenario.json`, and a lane asks the primary
+  session to add a raw writer when its loader needs one (outside voice O9).
+- **What the PRTR file holds** (read 2026-12-04, recorded in its source config): Scotland
+  (578 facilities) and Northern Ireland (129) are covered, which settles one milestone 0
+  check; the "2023" file's rows are mostly reporting year 2022; only 121 rows are CO₂, in kg.
 
 ### Phase 2: five parallel lanes
 

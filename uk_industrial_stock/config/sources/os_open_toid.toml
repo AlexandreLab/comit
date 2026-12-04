@@ -1,0 +1,17 @@
+# Source: OS Open TOID. See docs/02_open_data_inventory.md.
+name = "OS Open TOID"
+publisher = "Ordnance Survey"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.ordnancesurvey.co.uk/products/os-open-toid"
+method = "os_downloads"
+product = "OpenTOID"
+format = "CSV"
+areas = [
+    "SE",
+    "TA",
+    "SK",
+    "TF",
+]
+notes = "Point location per TOID, per 100 km tile. OS product pages say 'free to use for everyone'; OS OpenData is OGL in practice (check the product docs)."
+vintage = "auto"

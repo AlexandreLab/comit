@@ -1,0 +1,11 @@
+# Source: Geofabrik OSM extract, Lincolnshire. See docs/02_open_data_inventory.md.
+name = "Geofabrik OSM extract, Lincolnshire"
+publisher = "Geofabrik / OpenStreetMap contributors"
+licence = "ODbL-1.0"
+tier = "open"
+url = "https://download.geofabrik.de/europe/united-kingdom/england/lincolnshire.html"
+method = "http"
+download_url = "https://download.geofabrik.de/europe/united-kingdom/england/lincolnshire-latest.osm.pbf"
+filename = "lincolnshire-latest.osm.pbf"
+notes = "About 43 MB. The pilot's OSM input (eng review D13); task 4 checks it covers the buffered pilot polygon. The GB extract joins at milestone 2."
+vintage = "auto"

@@ -1,0 +1,16 @@
+# The Lincolnshire pilot (docs/04_implementation_plan.md, milestone 1).
+area = "pilot"
+lad_codes = ["E06000012", "E06000013"]  # North East Lincolnshire, North Lincolnshire (checked via postcodes.io)
+buffer_m = 2000
+crs = "EPSG:27700"
+
+# Sources `make fetch-pilot` fetches once, before the lanes start (eng review D7). Manual
+# sources are listed too: fetch prints where to get each one.
+sources = [
+  "geofabrik_lincolnshire", "os_openmap_local", "os_open_uprn", "os_open_lids_uprn_toid",
+  "os_open_toid", "os_codepoint_open", "ons_onsud", "ons_nspl", "ons_boundaries_2021",
+  "fsa_fhrs", "fsa_approved_establishments", "uk_prtr_2023", "naei_point_sources_2023",
+  "uk_ets_allocation", "ons_business_counts", "voa_stock_of_properties_2026",
+  "nbd_factory_summary", "nbd_synthetic_population", "desnz_subnational_consumption",
+  "ea_lidar_composite",
+]
