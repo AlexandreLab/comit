@@ -26,10 +26,9 @@ Intermediate arithmetic is carried at six significant figures and quoted at five
 (efficiencies, co-products, reject rows and their carriers) agrees with
 [`unit_input_output.csv`](../notes/data/unit_input_output.csv), and the three heat-recovery
 units take their costs from [`unit.csv`](../notes/data/unit.csv), which is the only place they
-are stated. The other units' costs, lifetimes and availability factors, the scenario of §6 and
-the base the §3.2 duty shares are applied to are the example's own and differ from the
-reference tables and the `carb3` slice: the shares themselves are the reference profile's, but
-§3.2 applies them to delivered gas where the slice applies them to useful heat. The `carb3`
+are stated. The other units' costs, lifetimes and availability factors, and the scenario of §6
+are the example's own and differ from the reference tables and the `carb3` slice. The §3.2
+duty shares are the reference profile's and, as in the slice, divide useful heat. The `carb3`
 run of the synthetic dairy `mvp-dairy` reads the reference tables and builds a narrower
 problem, which is why its pathway differs from §8.7 in the ways §8.7 lists.
 
@@ -725,13 +724,14 @@ reconstructs consumption as 0.060000 + 0.026130 = **0.086130 PJ**, and the share
 taken on that. Applying them to the meter would have sized the chiller and the motors 30%
 small.
 
-**Step two: the duty split within each process**, from §3.3, and the conversion to useful
-energy through the incumbent units of §1.5.1 and §1.12 and their coefficients:
+**Step two: from each process's energy to its duties.** §3.3's `duty_share` divides a
+process's *useful* energy, so the process's energy is converted through the incumbent units of
+§1.5.1 and §1.12 and their coefficients, and the useful energy is what the shares split:
 
 | `process_id` | `duty_family` | `carrier_id` | Grade | `duty_share` | Delivered PJ/yr | **Duty PJ/yr** |
 |---|---|---|---|---|---|---|
-| `process_hot_water_and_steam` | `LTH` — hot water and CIP, 80 °C | `heat_60_100` | **2** | 0.46180 | 0.085895 gas | **0.075587** |
-| `process_hot_water_and_steam` | `STM` — evaporator, 120 °C | `heat_100_150` | **3** | 0.53820 | 0.100105 gas | **0.055992** |
+| `process_hot_water_and_steam` | `LTH` — hot water and CIP, 80 °C | `heat_60_100` | **2** | 0.57446 | 0.085895 gas | **0.075587** |
+| `process_hot_water_and_steam` | `STM` — evaporator, 120 °C | `heat_100_150` | **3** | 0.42554 | 0.100105 gas | **0.055992** |
 | `direct_heating` | `DRY`: spray dryer air, 10.3 to 60 °C | `heat_lt60` | **1** | 0.261993 | 0.024365 gas | **0.020711** |
 | `direct_heating` | `DRY`: spray dryer air, 60 to 100 °C | `heat_60_100` | **2** | 0.210859 | 0.019610 gas | **0.016668** |
 | `direct_heating` | `DRY`: spray dryer air, 100 to 150 °C | `heat_100_150` | **3** | 0.263574 | 0.024512 gas | **0.020836** |
@@ -740,11 +740,20 @@ energy through the incumbent units of §1.5.1 and §1.12 and their coefficients:
 | `refrigeration` | `REF` | `cooling_0_15` | **2** | 1.00000 | 0.021533 elec | **0.064598** |
 | `machinery_motors`, `compressed_air`, `site_services` | `MOT` | `motive_power` | — | 1.00000 | 0.064598 elec | **0.064598** |
 
-The conversions: LTH 0.085895 × 0.88 (boiler η); STM 0.100105 ÷ 1.787864, the incumbent mix
-divisor of §1.12 — 0.60 × 2.22220 + 0.40 × 1.13636 — which is higher than the boiler's own
-1.13636 because a CHP burns more gas per unit of heat and gets electricity back for it; DRY
-0.093000 × 0.85 = 0.079050, split into band segments below; SPC 0.021000 × 0.88; REF
-0.021533 × COP 3.00; MOT identity.
+**The boiler house is where the order matters, because its two duties are made at different
+efficiencies.** Hot water comes off the boiler at 1.13636 PJ of gas per PJ of heat (η 0.88).
+Steam comes off the incumbent mix of §1.12 at 0.60 × 2.22220 + 0.40 × 1.13636 = 1.787864,
+higher than the boiler's own 1.13636 because a CHP burns more gas per unit of heat and gets
+electricity back for it. At shares of 0.57446 and 0.42554, one PJ of useful heat takes
+0.57446 × 1.13636 + 0.42554 × 1.787864 = 1.413601 PJ of gas, so the process's 0.186000 PJ of
+gas delivers 0.186000 ÷ 1.413601 = **0.131579 PJ** of useful heat: 0.075587 of hot water and
+0.055992 of steam. The gas column is each duty times its gas per unit of heat, taken on the
+unrounded shares. In gas the split is 0.46180 hot water and 0.53820 steam, which is a fact
+about this plant and not about the need: the day a heat pump takes the hot water the gas split
+changes and the duties do not.
+
+The other conversions: DRY 0.093000 × 0.85 = 0.079050, split into band segments below; SPC
+0.021000 × 0.88; REF 0.021533 × COP 3.00; MOT identity.
 
 **The spray dryer is four duties, because its air is heated once through** (§3.4, the rule that
 a stream heated once through is split at the band edges). It draws outside air at 10.3 °C, the
@@ -1740,7 +1749,7 @@ Three features of this pathway:
 **The `carb3` run of `mvp-dairy` is not this example, and it agrees where the inputs agree.**
 Both build `heat_pump_chiller_condenser` for the boiler-house hot water and `recovery_engine_exhaust`
 for the CHP's exhaust in their first build period, and neither builds `heat_pump_lt_reject` or
-`heat_pump_lt_air`. The run (optimal, objective £142.7571m) differs because it reads the
+`heat_pump_lt_air`. The run (optimal, objective £139.9592m) differs because it reads the
 reference tables and builds a narrower problem:
 
 - **Calendar, scenario and costs.** Its base year is 2021, so its first build period is 2025;
@@ -1749,12 +1758,10 @@ reference tables and builds a narrower problem:
   dryer's two lower segments; its space heat sits at `heat_lt60`, where
   `economiser_flue_condensing` and `heat_pump_spc_air` can serve it; and its costs, lifetimes
   and availability factors are `unit.csv`'s.
-- **The boiler-house duties swap size.** The duty shares are the same 0.46180 and 0.53820, but
-  the slice applies them to the process's useful heat, `premise_process_detail.known_activity`
-  0.131579 PJ/yr, where §3.2 applies them to delivered gas before converting. The run's hot
-  water is therefore 0.060763 and its 120 °C duty 0.070816, against this example's 0.075587
-  and 0.055992, so the larger duty is the other one. The incumbent split between CHP and boiler
-  is `premise_process_unit.capacity_share` 0.35 / 0.65, against §1.12's 0.60 / 0.40. With A4
+- **The boiler-house duties agree and the plant behind them does not.** Both apply §3.3's
+  0.57446 and 0.42554 to the process's useful heat, 0.131579 PJ/yr, which the run reads from
+  `premise_process_detail.known_activity`, so both have 0.075587 of hot water and 0.055992 at
+  120 °C. The incumbent split between CHP and boiler is `premise_process_unit.capacity_share` 0.35 / 0.65, against §1.12's 0.60 / 0.40. With A4
   (back-solve capacity, carrier mix and vintage) not in the slice, nothing ties the base year
   to the meter: the run imports 0.3124 PJ of gas and 0.0478 PJ of electricity in 2021, not the
   metered 0.300 and 0.060 of §1.2.
@@ -1786,7 +1793,7 @@ therefore the example's alone.
 **What the run shows that this example omits.** C13 (a cap is not routed through a consumer)
 is built: `boiler_lt_coal`'s 0.00 `max_share` on the boiler-house duties is traced through
 `heat_pump_ht`, `heat_pump_lt_reject` and `heat_exchanger_spc_steam`, so no coal heat can reach
-those duties by way of another unit. The run builds `economiser_flue_condensing` at 0.001432
+those duties by way of another unit. The run builds `economiser_flue_condensing` at 0.000575
 PJ/yr in 2025, below its `min_viable_scale` of 0.00169, which check 5 of §5.7 (recovery unit
 built below its minimum) reports rather than forbids. And `recovery_engine_exhaust` runs only
 in 2025: the run stops dispatching the CHP from 2030, so there is no exhaust left to draw.

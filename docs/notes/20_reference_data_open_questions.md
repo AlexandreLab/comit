@@ -9,9 +9,10 @@ names the report holding the full argument.
 
 **Everything here is open unless the item says otherwise.** Items 1 and 36 were settled on
 2026-09-15, items 2, 3, 4, 43 and 46 on 2026-09-16, items 5 and 16 on 2026-09-17, items
-51, 53 and 56 on 2026-09-20, item 61 on 2026-09-24, item 24 on 2026-09-25, items 25, 65 and 66 and the unit half of item 27 on 2026-09-25, items 37, 62, 63 and 64 on 2026-09-26, when Alexandre decided them on PR #64, item 58 on 2026-10-01, items 69 and 70 on 2026-10-02, item 71 the same day, when Alexandre decided it on PR #81, items 72 and 73 the same day again, and item 74 the same day, when Alexandre decided note 23 and its phase 1 was built, and item 75 the same day again, when he chose the technical recoverable share, and item 77 on 2026-10-16 – **thirty of the seventy-seven, with item 27 half settled**: its unit question is answered, its band-placement rule is not (`TODOS.md`).
+51, 53 and 56 on 2026-09-20, item 61 on 2026-09-24, item 24 on 2026-09-25, items 25, 65 and 66 and the unit half of item 27 on 2026-09-25, items 37, 62, 63 and 64 on 2026-09-26, when Alexandre decided them on PR #64, item 58 on 2026-10-01, items 69 and 70 on 2026-10-02, item 71 the same day, when Alexandre decided it on PR #81, items 72 and 73 the same day again, and item 74 the same day, when Alexandre decided note 23 and its phase 1 was built, and item 75 the same day again, when he chose the technical recoverable share, and item 77 on 2026-10-16 – **thirty of the seventy-eight, with item 27 half settled**: its unit question is answered, its band-placement rule is not (`TODOS.md`).
 Item 60 is **partly settled**: its specification side is done, and its data side is planned
-in [note 22](22_duty_family_gap_plan.md). Each carries the decision inline, with the work
+in [note 22](22_duty_family_gap_plan.md). Item 78 is partly settled too, on 2026-12-04: the
+definition and one process are done, and three parts are open. Each carries the decision inline, with the work
 items 1 and 36 leave behind in items 1a and 1b, and the work item 4 leaves behind in items 44
 and 45. The rest are undecided.
 
@@ -1385,3 +1386,66 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     sub-metering rule read the vector from the carrier. The worked examples keep a vector
     column in their `premise_energy` tables, labelled as looked up from `carrier`.
     `README_spec_tables.md` no longer lists `carrier.vector` as an extra column.
+
+78. **`duty_share` was a share of delivered energy on the dairy boiler house, and still is on
+    other multi-duty processes.** A2 (expand premise to duties and candidate units) multiplies
+    `duty_share` by `known_activity`, which §3.10 puts in the process's output unit, so the
+    share has to be one of useful energy. The food and drink worked example's boiler-house
+    rows carried its gas split instead, 0.46180 hot water and 0.53820 steam. The two duties are
+    made at different efficiencies (boiler 0.88; the 0.60 CHP and 0.40 boiler mix at 1.787864
+    PJ of gas per PJ of steam), so `mvp-dairy` ran with 0.060763 PJ/yr of hot water and
+    0.070816 at 120 °C where the example has 0.075587 and 0.055992: the right total, split
+    20% low and 26% high. *Raised by Alexandre, 2026-12-04.*
+
+    **Settled 2026-12-04 for the definition and for that process, decided by Alexandre.** §3.3
+    now defines `duty_share` as a share of useful energy, because that describes the need and
+    a fuel share describes the plant serving it. The two rows are 0.57446 and 0.42554, tier
+    `fallback`: they are derived from the example's own unsourced gas split through an assumed
+    plant, and §3.3 lets no share that rests on a fuel split sit higher. `mvp-dairy` moves
+    from £142.7571m to £139.9592m and `mvp-minimal`, which runs the same process, from
+    £39.5707m to £37.7867m. The COMIT crosswalk keeps the process on `IFDSTM`, now on the
+    ground that steam takes the larger share of its gas; COMIT is fuel-based, so that is the
+    comparison V1b (parity with COMIT) makes, and the mapping should not be moved to `IFDLTH`
+    because hot water is the larger duty.
+
+    **Open, three parts.**
+
+    a. *The other multi-duty rows.* 72 of the profile's 375 processes carry more than one
+       `duty_family`; 71 are not restated, and where their duties are served at different
+       efficiencies the share is wrong in the same way. 54 of the 71 are `site_services`
+       bundles, each with a cooling row served at a coefficient of performance near 3 beside
+       motors and lighting at 1. §3.2 classes those as uncoupled and item 1a already lists
+       them for splitting; a split process has one duty at 1.00 and the question disappears
+       for it. `mvp-dairy`'s `site_services` `known_activity`, 0.033661, is set so that the
+       present 0.549 share reproduces the example's space-heating duty and moves with it.
+       The other 17 need each share converted through a stated efficiency, with the
+       efficiency in `provenance`: `other_process` at Large industrial (> 20,000 m2) NEC;
+       `vacuum_evaporation` at Mineral Production - Brine; `paint_shop` at Motor Vehicle
+       Works; `stock_preparation` and `paper_machine_drying` at Paper Mill; `steel_prep_cutting`
+       and `painting_coating` at Shipbuilding/ repair, boatyard; `cleanroom_hvac` at Wafer
+       Fabrication; and nine at Oil refinery, gas processing etc, namely
+       `crude_vacuum_distillation`, `hydrotreating`, `catalytic_reforming`,
+       `hydrogen_production`, `hydrocracking`, `fcc`, `alkylation`, `other_units` and
+       `utilities_steam`. `alkylation` is the one of these with a cooling row. One process
+       with a single family has the same exposure: `cooling_systems` at Distillery carries two
+       `REF` rows, on `cooling_gt15` and `cooling_0_15`, served at different coefficients of
+       performance.
+
+    b. *Sizing from metered energy.* Where a process's size comes from §3.3.1 or §3.10.1, the
+       energy is known and the useful energy is not. For a process on one vector, the useful
+       energy is the metered energy divided by the sum over its duties of share × the
+       incumbent's input per unit of output; the worked example's §3.2 does this for the
+       boiler house (0.186000 ÷ 1.413601). Two things are unsettled. The conversion needs the
+       incumbent units and their mix, which A4 (back-solve capacity, carrier mix and vintage)
+       resolves at S4 (the back-solve stage), after A2 (expand premise to duties and
+       candidate units) has run at S2 (process and unit expansion): either A2 reads the
+       activity default directly, or the conversion moves into A4, or the stages are
+       reordered. And for a coupled process on two vectors the meter pins each vector
+       separately, so one set of shares cannot in general meet both. The slice builds neither:
+       it reads `known_activity`.
+
+    c. *A4's tier-2 split.* §4.1 says that where several units share a carrier at tier 2 the
+       carrier is split "by duty share". That divides a fuel by what is now a share of useful
+       energy, which misallocates whenever the units differ in efficiency, as the dairy's CHP
+       (2.22220) and boiler (1.13636) do. It should split in proportion to the useful energy
+       each unit delivers, converted to fuel through its coefficients.
