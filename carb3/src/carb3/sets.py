@@ -511,7 +511,8 @@ def derive_duties(
     row's ``carrier_id`` at that row's ``grade_rank``, and its quantity is the premise's
     ``known_activity`` for the process split by the row's ``duty_share``, which is the
     arithmetic §3.3 defines for a share ("share of this process's useful energy that is
-    this duty"); ``known_activity`` is in the process's output unit, so nothing is converted. That is the base-year magnitude. Each period's quantity is that magnitude times
+    this duty"); ``known_activity`` is in the process's output unit, so nothing is
+    converted. That is the base-year magnitude. Each period's quantity is that magnitude times
     the duty scale index the process resolves to (§3.8.1, :func:`resolve_duty_scale`), which
     is 1.0 throughout where no row reaches the process, so the duty is then flat.
 

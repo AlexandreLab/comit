@@ -26,10 +26,9 @@ Intermediate arithmetic is carried at six significant figures and quoted at five
 (efficiencies, co-products, reject rows and their carriers) agrees with
 [`unit_input_output.csv`](../notes/data/unit_input_output.csv), and the three heat-recovery
 units take their costs from [`unit.csv`](../notes/data/unit.csv), which is the only place they
-are stated. The other units' costs, lifetimes and availability factors, the scenario of §6 and
-the base the §3.2 duty shares are applied to are the example's own and differ from the
-reference tables and the `carb3` slice: the shares themselves are the reference profile's, but
-§3.2 applies them to delivered gas where the slice applies them to useful heat. The `carb3`
+are stated. The other units' costs, lifetimes and availability factors, and the scenario of §6
+are the example's own and differ from the reference tables and the `carb3` slice. The §3.2
+duty shares are the reference profile's and, as in the slice, divide useful heat. The `carb3`
 run of the synthetic dairy `mvp-dairy` reads the reference tables and builds a narrower
 problem, which is why its pathway differs from §8.7 in the ways §8.7 lists.
 
@@ -1762,8 +1761,7 @@ reference tables and builds a narrower problem:
 - **The boiler-house duties agree and the plant behind them does not.** Both apply §3.3's
   0.57446 and 0.42554 to the process's useful heat, 0.131579 PJ/yr, which the run reads from
   `premise_process_detail.known_activity`, so both have 0.075587 of hot water and 0.055992 at
-  120 °C. The incumbent split between CHP and boiler
-  is `premise_process_unit.capacity_share` 0.35 / 0.65, against §1.12's 0.60 / 0.40. With A4
+  120 °C. The incumbent split between CHP and boiler is `premise_process_unit.capacity_share` 0.35 / 0.65, against §1.12's 0.60 / 0.40. With A4
   (back-solve capacity, carrier mix and vintage) not in the slice, nothing ties the base year
   to the meter: the run imports 0.3124 PJ of gas and 0.0478 PJ of electricity in 2021, not the
   metered 0.300 and 0.060 of §1.2.

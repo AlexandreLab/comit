@@ -519,17 +519,21 @@ is already validated against, so a single check covers both tables.
 
 **Rule (a share is of useful energy).** `duty_share` divides the process's useful energy, the
 service delivered at the duty's carrier and grade. It never divides the fuel or electricity
-used to deliver it. A dairy boiler house that delivers 0.075587 PJ/yr of hot water and
-0.055992 PJ/yr of steam carries 0.57446 and 0.42554, whatever plant makes them. A share of
+used to deliver it. The dairy boiler house of the
+[food and drink worked example](2026-08-28-carb3-site-energy-system-worked-example-food-drink.md)
+(§3.2) delivers 0.075587 PJ/yr of hot water and 0.055992 PJ/yr of steam, so it carries 0.57446
+and 0.42554, whatever plant makes them. A share of
 fuel would describe the plant and not the need: the same site burns 0.46180 of its
 boiler-house gas for hot water only because most of its steam comes from a CHP, and that
 figure changes the day a heat pump takes the hot water while the need does not. A2 (expand
 premise to duties and candidate units) therefore multiplies the share by the process's size
 in its output unit, `known_activity` (§3.10), with no conversion. Where a process's size is
-known only as metered energy (§3.3.1, §3.10.1), that energy is converted to useful energy
-through the incumbent units before the split; the rule for a process that draws more than one
-vector is open, and the reference rows that still state a share of delivered energy are
-listed with it ([notes/20](../notes/20_reference_data_open_questions.md) item 78).
+known only as metered energy (§3.3.1, §3.10.1), the useful energy is that energy divided by the
+sum over the process's duties of share × the incumbent's input per unit of output. Which stage
+supplies the incumbent for that conversion, and the rule for a process that draws more than
+one vector, are open; the reference rows that state a share of delivered energy are named with
+them ([notes/20](../notes/20_reference_data_open_questions.md) item 78). A process whose duty
+is a mass of product has one row at 1.00, and the rule asks nothing of it.
 
 **Rule (a heat or cooling duty must have a grade).** Where the carrier is gradeable,
 `grade_rank` is non-nullable, and it equals the carrier's own `grade_rank`. A heat duty with
@@ -1927,7 +1931,7 @@ Nine algorithms run the pipeline of §2.1. A1–A9 map onto the stages S1–S9 o
 | # | Algorithm | Responsibility |
 |---|---|---|
 | A1 | Ingest and validate premise records | Accept a premise record and its companions, apply the load-scope validation of §10, reject with reasons. **Resolve the base year (D12), apply §3.1.1's substitution ladder, and report `duplicate_year_row`, `profile_year_unmatched` and `emissions_year_unmatched`. `missing_throughput` is raised only for a `product` carrier with `may_export` true (D16); an internal product's throughput row is evidence, so its absence is reported, not rejected** |
-| A2 | Expand premise to duties and candidate units | Resolve the process set, **size each process from §3.3.1's shares or §3.10.1's sub-meters**, produce `process_duty` rows, **one per period, the base-year quantity times the `duty_scale_index` series the process resolves to (§3.8.1)**, and resolve the **candidate unit set** from `unit_eligibility` — including the `min_duty` screening that keeps minimum viable scale out of the LP. **Reads only the `premise_process_detail` rows valid at the base year (§3.10). A process whose unit's primary output is a `product` with `may_export` false produces no duty row (D16, §3.9); its candidate units are resolved as usual and its activity is left to C8 (carrier balance)** |
+| A2 | Expand premise to duties and candidate units | Resolve the process set, **size each process from `known_activity` where §3.10 states it, and otherwise from §3.3.1's shares or §3.10.1's sub-meters, converted to useful energy as §3.3 requires**, produce `process_duty` rows, **one per period, the base-year quantity times the `duty_scale_index` series the process resolves to (§3.8.1)**, and resolve the **candidate unit set** from `unit_eligibility` — including the `min_duty` screening that keeps minimum viable scale out of the LP. **Reads only the `premise_process_detail` rows valid at the base year (§3.10). A process whose unit's primary output is a `product` with `may_export` false produces no duty row (D16, §3.9); its candidate units are resolved as usual and its activity is left to C8 (carrier balance)** |
 | A3 | Allocate premise energy onto carriers | Split metered energy across carriers. It does **not** allocate energy across processes: the carrier balance decides that. **Reads the base year only; history rows are carried to reporting untouched** |
 | A4 | Back-solve implied capacity, carrier mix and vintage | Turn metered energy into installed unit capacity, the mix of carriers each unit burns (§4.1), and plant age under D11. **Back-solves from the base year only, reads only base-year-valid process rows, and carries a substituted carrier vintage into the mix evidence. Where a process has no duty (D16), the `premise_throughput` evidence row is what the utilisation and implied-output checks of §5.1 are run against** |
 | A5 | Apply the scenario | Attach prices, carbon price, infrastructure availability and the archetype coefficients ψ, β, χ, ε |

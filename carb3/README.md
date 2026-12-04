@@ -196,8 +196,8 @@ All three solve to optimality (checked 2026-12-04, `make carb3-run`).
 
 | Premise | Objective | Outcome |
 |---|---|---|
-| `mvp-minimal` | £37.7867m | The grade-2 and grade-3 heat duties switch to heat pumps at 2025, the first period C5 (no building in the start year) allows |
-| `mvp-dairy` | £139.9592m | The grade-2 and grade-4 drying duties switch at 2025; refrigeration is met by an electric chiller, and from 2025 a heat pump on its condenser heat (`heat_pump_chiller_condenser`) serves the boiler-house hot water ([note 23](../docs/notes/23_reject_heat_recovery_plan.md) section 10) |
+| `mvp-minimal` | £37.7867m | The grade-2 heat duty switches to a heat pump at 2025, the first period C5 (no building in the start year) allows, and the grade-3 duty at 2030, `heat_pump_ht`'s `earliest_year` |
+| `mvp-dairy` | £139.9592m | The grade-1 and grade-2 drying segments switch to `dryer_heat_pump` at 2025 and the two upper segments stay on gas; refrigeration is met by an electric chiller, and from 2025 a heat pump on its condenser heat (`heat_pump_chiller_condenser`) serves the boiler-house hot water ([note 23](../docs/notes/23_reject_heat_recovery_plan.md) section 10) |
 | `mvp-cement` | £3,640.0994m | The kiln moves from coal to gas and the grinder substitutes clinker at 2025; an amine capture train is built at 2035, captures 90% of each of the gas kiln's three CO₂ streams, and its CO₂ is exported |
 
 Carbon is 60% of the cement works' objective. The works stopped being infeasible on

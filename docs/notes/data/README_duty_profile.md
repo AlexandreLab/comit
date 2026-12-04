@@ -93,7 +93,7 @@ activities. 301 processes carry one duty and 74 carry several.
 
 | | Count |
 |---|---|
-| `evidence_tier` | `fallback` 246, `published_sec` 205, `engineering` 87, `measured` 0 |
+| `evidence_tier` | `fallback` 248, `published_sec` 203, `engineering` 87, `measured` 0 |
 | `confidence` | medium 282, low 252, high 4 |
 | `process_set_id` | `default` 507, `bf_bof` 12, `eaf` 11, `grain_distillery` 8 |
 
@@ -179,11 +179,11 @@ activities). Three places use it, all in `carb3/src/carb3/sets.py`:
 - **`duty_share` is a share of useful energy, and not every row has been restated yet.** §3.3
   defines it on the service delivered, and `derive_duties` multiplies it by `known_activity`,
   which is output, so the two agree. The dairy boiler house was restated on 2026-12-04 (0.57446
-  hot water, 0.42554 steam). The other 71 processes with more than one duty family still carry
-  shares of delivered energy, which is wrong wherever their duties are served at different
-  efficiencies: 54 of them include cooling. Sizing a process from metered energy, the route A2
+  hot water, 0.42554 steam). The other 71 processes with more than one duty family carry shares
+  of delivered energy, which is wrong wherever their duties are served at different
+  efficiencies: 55 of them include cooling, 54 of those being `site_services` bundles. Sizing a process from metered energy, the route A2
   (expand premise to duties and candidate units) is not yet built for, also needs a rule for a
-  process on more than one vector. Both are note 20 item 78.
+  process on more than one vector. Note 20 item 78 names the processes and the open parts.
 - **Nearly half the rows are `fallback`.** 246 of 538, and no row is `measured`. Read
   `provenance` before relying on a share.
 - **A single row at 1.00 is unexamined, not confirmed simple.** A process with two duties on
