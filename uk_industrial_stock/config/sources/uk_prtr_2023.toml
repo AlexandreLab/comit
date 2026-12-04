@@ -7,5 +7,5 @@ url = "https://www.gov.uk/government/publications/download-industrial-emissions-
 method = "http"
 download_url = "https://assets.publishing.service.gov.uk/media/6a633033e2d191f0bc8b6e66/uk_prtr_dataset_2023.csv"
 filename = "uk_prtr_dataset_2023.csv"
-notes = "1,474,680 bytes (HEAD, 2026-12-04). NACE code, postcode, employees per facility."
+notes = "1,474,680 bytes (HEAD, 2026-12-04). NACE code, postcode, employees per facility. Read on 2026-12-04: 36 columns, one row per facility and pollutant or waste; 5,650 facilities across UK NUTS1 regions including Scotland (UKM, 578) and Northern Ireland (UKN, 129); ReportingYear is mostly 2022 despite the file name (2022: 5,164 rows; 2023: 62); only 121 CO2 rows; TotalQuantity is in kg."
 vintage = "auto"
