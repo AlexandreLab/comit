@@ -34,7 +34,7 @@ another table.
 | `duty_family` | yes | **PK** part. Pointed to by `activity_default_unit.csv` | The kind of service, one of the families below. It decides which carrier the row may sit on | `MOT` |
 | `carrier_id` | yes | → `carrier.csv` | **What the duty is for**: a service carrier (graded heat, graded cooling, `motive_power` or `electric_service`). Never a `primary` carrier such as `electricity` or `natural_gas`, and never an `emission` carrier | `motive_power`; `heat_gt1000` on the cement kiln |
 | `grade_rank` | where the carrier is gradeable | **PK** part; must equal `carrier.grade_rank` | The temperature band, rank 1 coldest within its family (heat or cooling). **Required on every heat and cooling row**: a heat duty with no grade is invisible to C10 (the grade cascade), so any heat at all could serve it and the solver would take the cheapest. Blank on `motive_power` and `electric_service` | `6` on `heat_gt1000`; `2` on `cooling_0_15`; blank on `motive_power` |
-| `duty_share` | yes | | The fraction of the process's energy that is this duty, in [0, 1]. A process's rows sum to 1 (± 0.015) | `1.00000` on a single-duty process; `0.46180` hot water and `0.53820` steam on the dairy boiler |
+| `duty_share` | yes | | The fraction of the process's useful energy (the service delivered, not the fuel used) that is this duty, in [0, 1]. A process's rows sum to 1 (± 0.015) | `1.00000` on a single-duty process; `0.57446` hot water and `0.42554` steam on the dairy boiler |
 | `share_low`, `share_high` | no | | A range on `duty_share`, where a source gave one. Must bracket it | blank on all but 2 rows |
 | `evidence_tier` | yes | | How the share was established, on the D10 ladder (tiered site intelligence): `measured`, `engineering`, `published_sec` or `fallback` | `published_sec` on most `Cement Works` rows |
 | `provenance` | yes | | The citation, `[REF_ID]` plus a pointer to the table, page or section read | `[BEES2016] Appendix B Table B.3 (p. 122)` on the `site_services` split |
@@ -93,7 +93,7 @@ activities. 301 processes carry one duty and 74 carry several.
 
 | | Count |
 |---|---|
-| `evidence_tier` | `fallback` 246, `published_sec` 205, `engineering` 87, `measured` 0 |
+| `evidence_tier` | `fallback` 248, `published_sec` 203, `engineering` 87, `measured` 0 |
 | `confidence` | medium 282, low 252, high 4 |
 | `process_set_id` | `default` 507, `bf_bof` 12, `eaf` 11, `grain_distillery` 8 |
 
@@ -119,8 +119,8 @@ row classifies its heat need; under D16 it yields no duty (see below).
 
 | `process_id` | `duty_family` | `carrier_id` | `grade_rank` | `duty_share` |
 |---|---|---|---|---|
-| `boiler_steam_hot_water` | `LTH` | `heat_60_100` | 2 | 0.46180 |
-| `boiler_steam_hot_water` | `STM` | `heat_100_150` | 3 | 0.53820 |
+| `process_hot_water_and_steam` | `LTH` | `heat_60_100` | 2 | 0.57446 |
+| `process_hot_water_and_steam` | `STM` | `heat_100_150` | 3 | 0.42554 |
 | `direct_heating` | `DRY` | `heat_lt60` | 1 | 0.261993 |
 | `direct_heating` | `DRY` | `heat_60_100` | 2 | 0.210859 |
 | `direct_heating` | `DRY` | `heat_100_150` | 3 | 0.263574 |
@@ -138,7 +138,7 @@ each, 13 rows in all.
 ### In the specification
 
 A2 (duties and candidate units) expands it into each premise's `process_duty` rows (§3.9): one
-duty per row, on the row's carrier and grade, sized by the process's energy times
+duty per row, on the row's carrier and grade, sized by the process's useful energy times
 `duty_share`. It is the activity-level default, and per-premise evidence overrides it where
 there is any (D10, tiered site intelligence).
 
@@ -176,12 +176,14 @@ activities). Three places use it, all in `carb3/src/carb3/sets.py`:
 
 ## Before you quote a number
 
-- **`duty_share` is a share of energy, and the slice multiplies it by useful output.** The
-  spec defines it as the process's *energy*; `derive_duties` applies it to `known_activity`,
-  which is output. The two agree when every duty on the process is served at the same
-  efficiency. They do not on the dairy boiler, where hot water and steam differ. A related
-  question is open in the spec: §3.10 sizes a duty from `known_activity`, while A2 sizes it
-  from shares of the premise's metered energy, and the two are not reconciled.
+- **`duty_share` is a share of useful energy, and not every row has been restated yet.** §3.3
+  defines it on the service delivered, and `derive_duties` multiplies it by `known_activity`,
+  which is output, so the two agree. The dairy boiler house was restated on 2026-12-04 (0.57446
+  hot water, 0.42554 steam). The other 71 processes with more than one duty family carry shares
+  of delivered energy, which is wrong wherever their duties are served at different
+  efficiencies: 55 of them include cooling, 54 of those being `site_services` bundles. Sizing a process from metered energy, the route A2
+  (expand premise to duties and candidate units) is not yet built for, also needs a rule for a
+  process on more than one vector. Note 20 item 78 names the processes and the open parts.
 - **Nearly half the rows are `fallback`.** 246 of 538, and no row is `measured`. Read
   `provenance` before relying on a share.
 - **A single row at 1.00 is unexamined, not confirmed simple.** A process with two duties on

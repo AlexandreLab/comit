@@ -1,0 +1,47 @@
+[project]
+name = "ukis"
+version = "0.1.0"
+description = "Open-data UK industrial building stock model (GeoParquet, CaRBE/CaRB3 classes)"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "duckdb>=1.1",
+    "quackosm>=0.20",
+    "geopandas>=1.0",
+    "shapely>=2",
+    "pyogrio>=0.10",
+    "pyarrow>=17",
+    # rasterio 1.5 ships macOS arm64 wheels for macOS 15 only; this machine runs 14.4.
+    "rasterio>=1.4,<1.5",
+    "exactextract>=0.2",
+    "numpy>=2",
+    "scipy>=1.14",
+    "openpyxl>=3.1",
+    "requests>=2.32",
+    "tomli-w>=1.0",
+]
+
+[project.scripts]
+ukis = "ukis.cli:main"
+
+[dependency-groups]
+# pyosmium builds the small .osm.pbf fixtures (outside voice O10).
+dev = ["pytest>=8.3", "osmium>=4.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ukis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: whole-pipeline repeats run by `make ukis-all`, not by the pre-push gate (eng review D18)",
+]
+
+[tool.uv]
+# Every geospatial dependency must come as a wheel: there is no system GDAL here, and a
+# source build of rasterio or pyogrio fails without one (task 1 gotcha).
+no-build-package = ["rasterio", "pyogrio", "shapely", "exactextract", "duckdb", "pyproj", "numpy", "scipy", "osmium"]

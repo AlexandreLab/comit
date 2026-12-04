@@ -149,7 +149,7 @@ Flour Mill,default,sifting_purification,IFDMOT,direct,Motor drive.
 Flour Mill,default,flour_packing_handling,IFDMOT,direct,Motor drive.
 Flour Mill,default,compressed_air,IFDMOT,direct,Motor drive.
 Flour Mill,default,site_services,IFDLTH,analogue,COMIT food and drink has no SPC code.
-Food Processing Centre,default,boiler_steam_hot_water,IFDSTM,direct,The larger of the two duties on this process (0.53820) is the steam duty.
+Food Processing Centre,default,process_hot_water_and_steam,IFDSTM,direct,Steam takes the larger share of this process's gas (0.53820). In useful heat hot water is the larger duty (0.57446 against 0.42554).
 Food Processing Centre,default,direct_heating,IFDDRY,direct,Drying / separation services.
 Food Processing Centre,default,refrigeration,IFDREF,direct,Refrigeration.
 Food Processing Centre,default,machinery_motors,IFDMOT,direct,Motor drive.

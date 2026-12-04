@@ -1,0 +1,5 @@
+# Interim and output data live inside each checkout; raw downloads live outside the repo
+# under $UKIS_DATA_ROOT (eng review D7).
+data/
+# QuackOSM's default working cache, in case a run forgets to redirect it.
+files/

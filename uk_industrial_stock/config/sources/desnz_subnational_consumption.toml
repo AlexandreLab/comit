@@ -1,0 +1,9 @@
+# Source: DESNZ sub-national electricity and gas consumption. See docs/02_open_data_inventory.md.
+name = "DESNZ sub-national electricity and gas consumption"
+publisher = "DESNZ"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.gov.uk/government/collections/sub-national-electricity-consumption-data"
+method = "manual"
+notes = "Non-domestic at MSOA; upper bound in calibration."
+vintage = "auto"

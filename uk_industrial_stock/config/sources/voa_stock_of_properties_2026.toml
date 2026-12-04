@@ -1,0 +1,9 @@
+# Source: VOA non-domestic rating: stock of properties, March 2026. See docs/02_open_data_inventory.md.
+name = "VOA non-domestic rating: stock of properties, March 2026"
+publisher = "Valuation Office Agency"
+licence = "OGL-3.0"
+tier = "open"
+url = "https://www.gov.uk/government/statistics/non-domestic-rating-stock-of-properties-march-2026"
+method = "manual"
+notes = "Counts by SCat and LSOA/MSOA; validation (task 18, outside voice O15)."
+vintage = "auto"

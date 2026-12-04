@@ -16,11 +16,11 @@ from test_load import write_premise_fixture
 
 from carb3 import load, sets
 
-# The two duties of ``boiler_steam_hot_water`` at the dairy fixture, whose shares are read
+# The two duties of ``process_hot_water_and_steam`` at the dairy fixture, whose shares are read
 # from ``activity_process_duty_profile``: LTH on heat_60_100 at grade 2, STM on heat_100_150
 # at grade 3. ``known_activity`` is 1.0 PJ/yr, so quantity is the share itself.
-DAIRY_G2 = ("fx-dairy", "boiler_steam_hot_water", "heat_60_100")
-DAIRY_G3 = ("fx-dairy", "boiler_steam_hot_water", "heat_100_150")
+DAIRY_G2 = ("fx-dairy", "process_hot_water_and_steam", "heat_60_100")
+DAIRY_G3 = ("fx-dairy", "process_hot_water_and_steam", "heat_100_150")
 DAIRY_G4 = ("fx-dairy", "direct_heating", "heat_150_400")
 # The spray dryer's air heating, 10.3 to 200 °C, split at the band edges it crosses (§3.4's
 # rule on a stream heated once through): one duty per band, each sized by the span it adds.
@@ -134,10 +134,10 @@ def test_a2_grade_rank_is_none_only_where_the_carrier_is_not_gradeable(
 
 
 def test_a2_takes_only_the_magnitude_from_the_premise(dairy: sets.ModelSets) -> None:
-    """quantity = known_activity x duty_share, which is §3.3's own arithmetic for a share."""
+    """quantity = known_activity x duty_share: §3.3 makes the share one of useful energy."""
     by_key = {d.key: d for d in dairy.duties}
-    assert by_key[DAIRY_G2].quantity[2021] == pytest.approx(1.0 * 0.46180)
-    assert by_key[DAIRY_G3].quantity[2021] == pytest.approx(1.0 * 0.53820)
+    assert by_key[DAIRY_G2].quantity[2021] == pytest.approx(1.0 * 0.57446)
+    assert by_key[DAIRY_G3].quantity[2021] == pytest.approx(1.0 * 0.42554)
     assert by_key[DAIRY_G4].quantity[2021] == pytest.approx(0.4 * 0.263574)
     # Flat across the horizon: the slice models no demand growth.
     assert set(by_key[DAIRY_G2].quantity) == set(load.PERIOD_YEARS)
@@ -188,12 +188,12 @@ def test_a2_reports_a_process_it_cannot_size_rather_than_raising(
         premise_root,
         premise_process_detail=(
             "premise_id,process_id,valid_from_year,known_activity,provenance,confidence\n"
-            "fx-dairy,boiler_steam_hot_water,2021,,fixture,high\n"
+            "fx-dairy,process_hot_water_and_steam,2021,,fixture,high\n"
         ),
     )
     premise = load.load_premise_tables("fx-dairy", root)
     assert sets.derive_duties(reference, premise, load.PERIOD_YEARS) == ()
-    assert sets.processes_without_activity(premise) == ("boiler_steam_hot_water",)
+    assert sets.processes_without_activity(premise) == ("process_hot_water_and_steam",)
 
 
 def test_a2_fails_loud_with_no_process_valid_at_the_base_year(
@@ -205,7 +205,7 @@ def test_a2_fails_loud_with_no_process_valid_at_the_base_year(
         premise_process_detail=(
             "premise_id,process_id,valid_from_year,valid_to_year,known_activity,"
             "provenance,confidence\n"
-            "fx-dairy,boiler_steam_hot_water,1990,2010,1.0,fixture,high\n"
+            "fx-dairy,process_hot_water_and_steam,1990,2010,1.0,fixture,high\n"
         ),
     )
     premise = load.load_premise_tables("fx-dairy", root)
@@ -437,7 +437,7 @@ def test_a_positive_max_share_is_recorded_as_a_c1_cap(
     row = (
         (elig["unit_id"] == "boiler_lt_gas")
         & (elig["carb3_activity"] == "Food Processing Centre")
-        & (elig["process_id"] == "boiler_steam_hot_water")
+        & (elig["process_id"] == "process_hot_water_and_steam")
     )
     assert int(row.sum()) == 1
     elig.loc[row, "max_share"] = 0.35
@@ -460,7 +460,7 @@ def test_min_duty_screens_a_unit_out_below_its_floor(
         premise_root,
         premise_process_detail=(
             "premise_id,process_id,valid_from_year,known_activity,provenance,confidence\n"
-            "fx-dairy,boiler_steam_hot_water,2021,0.001,fixture,high\n"
+            "fx-dairy,process_hot_water_and_steam,2021,0.001,fixture,high\n"
         ),
     )
     small = build(reference, screen, root)
@@ -506,7 +506,7 @@ def test_a_zero_max_share_is_reported_not_silent(dairy: sets.ModelSets) -> None:
     rows = [d for d in _dropped(dairy, "max_share") if d.unit_id == "boiler_lt_coal"]
     assert rows
     assert {d.premise_id for d in rows} == {"fx-dairy"}
-    assert {d.process_id for d in rows} == {"boiler_steam_hot_water"}
+    assert {d.process_id for d in rows} == {"process_hot_water_and_steam"}
     assert all("max_share 0.00" in d.detail for d in rows)
 
 
@@ -521,13 +521,13 @@ def test_a_min_duty_drop_is_reported_with_the_floor_and_the_duty(
         premise_root,
         premise_process_detail=(
             "premise_id,process_id,valid_from_year,known_activity,provenance,confidence\n"
-            "fx-dairy,boiler_steam_hot_water,2021,0.001,fixture,high\n"
+            "fx-dairy,process_hot_water_and_steam,2021,0.001,fixture,high\n"
         ),
     )
     small = build(reference, screen, root)
     rows = [d for d in _dropped(small, "min_duty") if d.unit_id == "heat_pump_lt_air"]
     assert rows
-    assert {d.process_id for d in rows} == {"boiler_steam_hot_water"}
+    assert {d.process_id for d in rows} == {"process_hot_water_and_steam"}
     assert "0.01" in rows[0].detail
 
 
@@ -658,13 +658,13 @@ def test_a_duty_gated_shut_by_earliest_year_is_diagnosed_per_period(
         premise_process_unit=(
             "premise_id,process_id,valid_from_year,cohort_id,unit_id,commissioned_year,"
             "capacity_share,provenance,confidence\n"
-            "fx-dairy,boiler_steam_hot_water,2021,1,heat_pump_ht,2005,1.0,fixture,high\n"
+            "fx-dairy,process_hot_water_and_steam,2021,1,heat_pump_ht,2005,1.0,fixture,high\n"
         ),
     )
     elig = reference.unit_eligibility
     keep = ~(
         (elig["carb3_activity"] == "Food Processing Centre")
-        & (elig["process_id"] == "boiler_steam_hot_water")
+        & (elig["process_id"] == "process_hot_water_and_steam")
         & (elig["unit_id"] != "heat_pump_ht")
     )
     narrowed = dataclasses.replace(reference, unit_eligibility=elig[keep])
@@ -732,7 +732,7 @@ def test_incumbent_reject_reads_blank_shares_as_vintage_capacity_does(reference)
 
     dairy = _real("mvp-dairy")
     cohorts = dairy.premise_process_unit.copy()
-    boilers = cohorts["process_id"] == "boiler_steam_hot_water"
+    boilers = cohorts["process_id"] == "process_hot_water_and_steam"
     cohorts["capacity_share"] = cohorts["capacity_share"].astype("Float64")
     cohorts.loc[boilers, "capacity_share"] = pd.NA
     broken = _with_cohorts(dairy, cohorts)

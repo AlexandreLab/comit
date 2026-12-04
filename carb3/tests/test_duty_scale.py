@@ -99,7 +99,7 @@ def test_an_activity_row_scales_every_duty_but_a_standing_process(
     (§3.13): they run whatever the plant makes, so a blank-process row leaves them flat."""
     scaled = with_index(reference, tmp_path, series(FOOD, "", "", RISE))
     model = model_sets(scaled, screen, "mvp-dairy")
-    for process_id in ("boiler_steam_hot_water", "direct_heating", "machinery_motors"):
+    for process_id in ("process_hot_water_and_steam", "direct_heating", "machinery_motors"):
         assert ratios(model, process_id) == {RISE}
         assert model.duty_scale[process_id].tier == "activity"
     for process_id in ("refrigeration", "site_services"):
@@ -118,7 +118,7 @@ def test_a_premise_row_replaces_the_activity_series_whole(reference, screen, tmp
     assert dairy.duty_scale["direct_heating"].tier == "premise"
     # The other premise of the same activity still reads the activity series.
     minimal = model_sets(scaled, screen, "mvp-minimal")
-    assert ratios(minimal, "boiler_steam_hot_water") == {RISE}
+    assert ratios(minimal, "process_hot_water_and_steam") == {RISE}
 
 
 def test_a_standing_process_is_scaled_only_by_a_row_that_names_it(
@@ -316,7 +316,7 @@ def test_the_example_scenario_solves_all_three_premises(tmp_path, capsys) -> Non
     duty = pd.read_parquet(tmp_path / "mvp-dairy" / "duty.parquet")
     tiers = duty.groupby("process_id")["scale_tier"].agg(lambda s: set(s).pop()).to_dict()
     assert tiers == {
-        "boiler_steam_hot_water": "premise_process",
+        "process_hot_water_and_steam": "premise_process",
         "compressed_air": "premise_process",
         "direct_heating": "premise",
         "machinery_motors": "premise",

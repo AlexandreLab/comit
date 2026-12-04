@@ -251,7 +251,7 @@ def test_the_cost_terms_sum_to_the_reported_objective(
 def test_the_dairy_boiler_house_moves_to_the_lift_heat_pump_in_2030(
     documents: dict[str, dict],
 ) -> None:
-    """``build.parquet`` says 0.0722 PJ/yr of ``heat_pump_ht`` is built in 2030, its
+    """``build.parquet`` says 0.0571 PJ/yr of ``heat_pump_ht`` is built in 2030, its
     ``earliest_year``, and again in 2050 at the end of its 20-year life.
 
     It lifts 60-100 °C heat that ``heat_pump_chiller_condenser`` releases through z° (the
@@ -264,7 +264,7 @@ def test_the_dairy_boiler_house_moves_to_the_lift_heat_pump_in_2030(
     assert lift["basis"] == "PJ/yr"
     for year in (2030, 2050):
         index = dairy["periods"].index(year)
-        assert lift["new_capacity"][index] == pytest.approx(0.07220, abs=1e-5)
+        assert lift["new_capacity"][index] == pytest.approx(0.05709, abs=1e-5)
     boiler = dairy["units"].get("boiler_lt_gas")
     if boiler is not None:
         assert boiler["new_capacity"][dairy["periods"].index(2045)] == pytest.approx(0.0, abs=1e-9)
