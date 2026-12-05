@@ -721,7 +721,7 @@ def test_a_capture_unit_keeps_one_admitted_host(reference: load.ReferenceTables)
         ("ccs_amine,ccs_amine,fixture,high", "hosts itself"),
         ("kiln_dry_gas,kiln_dry_coal,fixture,high", "not abatement"),
         ("ccs_amine,ccs_amine_lime,fixture,high", "not converter"),
-        ("ccs_amine,boiler_lt_gas,fixture,high", "is on process"),
+        ("ccs_amine,boiler_lt_gas,fixture,high", "shares no process"),
     ],
     ids=["self_host", "train_is_not_abatement", "host_is_not_converter", "other_process"],
 )

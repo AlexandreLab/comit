@@ -393,7 +393,7 @@ SPEC_COLUMNS = {
         "match_kind", "notes",
     ],
     "unit.csv": [
-        "unit_id", "unit_name", "unit_class", "spine", "duty_family", "process_id",
+        "unit_id", "unit_name", "unit_class", "spine", "duty_family",
         "fuel_carrier_id", "grade_out", "grade_in_max", "capex", "fixed_opex", "lifetime",
         "availability_factor", "capacity_to_activity_factor", "area_per_capacity",
         "min_viable_scale", "load_shape_override",
@@ -621,11 +621,14 @@ def check_carrier(car: list[dict]) -> Result:
     return r
 
 
-def check_abatement_hosts(host: list[dict], unit: list[dict]) -> Result:
+def check_abatement_hosts(host: list[dict], unit: list[dict], elig: list[dict]) -> Result:
     """V33 (a capture train abates several hosts): leg (b).
 
-    Every `abatement` unit has at least one host; each host is a `converter` on the same
-    `process_id`; no unit hosts itself; both ids resolve. This replaces the single
+    Every `abatement` unit has at least one host; each host is a `converter` that runs the
+    same process; no unit hosts itself; both ids resolve. "The same process" is read from
+    `unit_eligibility.csv`, the one table that says where a unit sits: the host is eligible
+    at one or more of the (activity, process) pairs the train is eligible at. A train with
+    no eligibility row cannot be built and is counted in the note, not failed. This replaces the single
     `unit.abates_unit_id` column, which could name only one host and was blank on 11 of
     the 13 trains.
 
@@ -638,6 +641,10 @@ def check_abatement_hosts(host: list[dict], unit: list[dict]) -> Result:
     by_id = {x["unit_id"]: x for x in unit}
     trains = {u for u, x in by_id.items() if x["unit_class"] == "abatement"}
     named: dict[str, set[str]] = {}
+    reach: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for e in elig:
+        if e["process_id"].strip():
+            reach[e["unit_id"]].add((e["carb3_activity"], e["process_id"]))
     for i, row in enumerate(host, start=2):
         u, h = row["unit_id"], row["host_unit_id"]
         if u not in by_id:
@@ -656,9 +663,9 @@ def check_abatement_hosts(host: list[dict], unit: list[dict]) -> Result:
         if by_id[h]["unit_class"] != "converter":
             r.fail(f"{u}: host {h} is {by_id[h]['unit_class']!r}, not converter "
                    "(V33 (b): a host is the converter the train captures from)")
-        if by_id[h]["process_id"] != by_id[u]["process_id"]:
-            r.fail(f"{u}: host {h} is on process_id {by_id[h]['process_id']!r}, "
-                   f"the train on {by_id[u]['process_id']!r} "
+        if reach[u] and not reach[u] & reach[h]:
+            r.fail(f"{u}: host {h} is eligible at none of the processes the train is "
+                   f"offered at, {sorted(reach[u])} "
                    "(V33 (b): a host runs the same process)")
         if h in named.setdefault(u, set()):
             r.fail(f"{u}: host {h} named twice (V33 (b): the key is the pair)")
@@ -666,9 +673,9 @@ def check_abatement_hosts(host: list[dict], unit: list[dict]) -> Result:
     for u in sorted(trains - set(named)):
         r.fail(f"{u}: abatement unit with no host row "
                "(V33 (b): every train names at least one host)")
-    blank = sorted(u for u in trains if not by_id[u]["process_id"].strip())
+    blank = sorted(u for u in trains if not reach[u])
     r.note = (f"{len(host)} rows, {len(trains)} abatement units, "
-              f"{len(blank)} with a blank process_id")
+              f"{len(blank)} with no eligibility row")
     return r
 
 
@@ -1465,7 +1472,6 @@ def check_units(unit: list[dict], io: list[dict], bom: list[dict], car: list[dic
     ids: set[str] = set()
     carriers = {c["carrier_id"] for c in car}
     emission_carriers = {c["carrier_id"] for c in car if c["carrier_kind"] == "emission"}
-    reg_procs = {x["process_id"] for x in reg}
     hybrids: set[str] = set()
     for i, row in enumerate(unit, start=2):
         u = row["unit_id"]
@@ -1481,9 +1487,6 @@ def check_units(unit: list[dict], io: list[dict], bom: list[dict], car: list[dic
                 and row["fuel_carrier_id"].strip() and not row["duty_family"].strip() \
                 and not row["unit_id"].startswith("anaerobic_digester"):  # feedstock→biogas, no duty
             r.fail(f"{u}: service converter without duty_family")
-        if row["spine"] == "chemistry" and row["process_id"].strip() \
-                and row["process_id"] not in reg_procs:
-            r.fail(f"{u}: process_id {row['process_id']!r} not in register")
         if row["unit_class"] == "hybrid":
             hybrids.add(u)
         for col in ("capex", "fixed_opex", "availability_factor"):
@@ -2335,7 +2338,8 @@ def run() -> tuple[list[Result], dict[str, list[dict]]]:
         check_spec_shape(tables),
         check_carrier(car),
         check_boundary(car, duty),
-        check_abatement_hosts(tables["unit_abatement_host.csv"], unit),
+        check_abatement_hosts(tables["unit_abatement_host.csv"], unit,
+                              tables["unit_eligibility.csv"]),
         check_duty_profile(duty, reg, car),
         check_duty_families(duty),
         check_duty_family_carriers(duty, car),

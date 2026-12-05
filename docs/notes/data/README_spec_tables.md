@@ -159,8 +159,10 @@ make data-check && make data-worklist
 library in memory with `build_aligned()` from `build_eligibility.py` and writes nothing.
 
 `build_eligibility.py` rewrites only the rows it owns, by `provenance_ref`, and keeps every
-other row verbatim, including the hand-decided reach of the process-keyed service units that
-the rebuild reads back from the file. `rebuild_eligibility_join.py` owns the family rows since
+other row verbatim, including the hand-decided reach of the six node-keyed service units
+(`NODE_KEYED_SERVICE_UNITS` in `build_eligibility.py`) that the rebuild reads back from the
+file. `unit.csv` has no process column: both scripts read a unit's place from the
+eligibility rows the file already holds, so a new chemistry unit is placed by adding its row. `rebuild_eligibility_join.py` owns the family rows since
 note 22 Task 10; it is idempotent, and on its own it is enough after a change to the duty
 profile, the units or the carriers. Run the pair after a change to the options join
 (`JOIN` in `build_eligibility.py`) or the worked-example rows. Until 2026-10-02

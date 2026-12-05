@@ -47,8 +47,8 @@ A unit is offered at `(carb3_activity, process_id)` when, for at least one duty 
    where nothing rejects heat. A unit driven only by heat cannot deliver a hotter band than
    it draws. `dryer_steam` was withheld on that test until note 20 item 64 rebased it on
    2026-09-26 (heat_150_400 in, heat_100_150 out); nothing is withheld today.
-4. **Scope.** A generic service unit (`spine` = service, blank `process_id`) is offered
-   wherever it serves. A service unit keyed to a process is node-keyed like a chemistry unit
+4. **Scope.** A generic service unit (`spine` = service) is offered wherever it serves. The
+   six service units in `build_eligibility.NODE_KEYED_SERVICE_UNITS` are node-keyed like a chemistry unit
    (D5) and keeps its reach: it is re-joined only at the `(activity, process)` pairs its
    rows already name (`refinery_process_heat_gas` at the refinery, `engine_mot_gas` at the
    three gas-only `OTH` motive rows, note 20 item 65), and a keyed unit whose primary output is a `product`
@@ -81,7 +81,9 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from build_eligibility import CHEMISTRY, NRMM, PROCESS_FAMILIES  # noqa: E402
+from build_eligibility import (  # noqa: E402
+    CHEMISTRY, NODE_KEYED_SERVICE_UNITS, NRMM, PROCESS_FAMILIES,
+)
 
 COST_FIELDS = ("capex", "lifetime", "fixed_opex", "availability_factor",
                "capacity_to_activity_factor")
@@ -146,7 +148,8 @@ def main():
                and not grade_up_without_work(u)]
     withheld_physics = sorted(u["unit_id"] for u in units if u["spine"] == "service"
                               and costable(u) and grade_up_without_work(u))
-    keyed = {u["unit_id"] for u in units if u["spine"] == "service" and u["process_id"].strip()}
+    keyed = {u["unit_id"] for u in units
+             if u["spine"] == "service" and u["unit_id"] in NODE_KEYED_SERVICE_UNITS}
     keyed_product = {uid for uid in keyed
                      if carriers.get(primary.get(uid) or "", {}).get("carrier_kind") == "product"}
     scope = defaultdict(set)  # keyed unit -> the (activity, process) pairs its rows reach

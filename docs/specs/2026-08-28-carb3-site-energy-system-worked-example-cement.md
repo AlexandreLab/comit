@@ -265,7 +265,7 @@ appear only as explicit zeros: no unit in the model consumes them.
 **Units (§3.5) in the model.** Six units take a variable; their [`unit.csv`](../notes/data/unit.csv)
 rows:
 
-| `unit_id` | `unit_class` | `spine` | `process_id` / `duty_family` | fuel | `capex` £m per unit/yr | `fixed_opex` | `lifetime` | α | γ |
+| `unit_id` | `unit_class` | `spine` | process (from `unit_eligibility`) / `duty_family` | fuel | `capex` £m per unit/yr | `fixed_opex` | `lifetime` | α | γ |
 |---|---|---|---|---|---|---|---|---|---|
 | `kiln_dry_coal` | converter | chemistry | `kiln_pyroprocessing` | coal | 114.7832 | 4.01633 | 30 | 0.913 | 1 |
 | `kiln_dry_gas` | converter | chemistry | `kiln_pyroprocessing` | natural_gas | 114.7832 | 4.01633 | 30 | 0.913 | 1 |
