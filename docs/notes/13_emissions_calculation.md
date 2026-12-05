@@ -58,7 +58,7 @@ Two things follow that are easy to miss:
   non-point portion of each sector is bundled into artificial "sites", one
   per cluster × sector (one per region × sector when `Use_IDBR` is `FALSE`; see
   [note 02](02_site_data.md), "Grain and names of the dispersed sites"), whose
-  names end in **`_npsg`** ("non-point source group") — created in
+  names end in **`_npsg`** ("non-point source group"), created in
   [R/fct_process_sites.R:1063](../../R/fct_process_sites.R#L1063) and
   [:1197](../../R/fct_process_sites.R#L1197). That name suffix matters later
   (Part 3).
@@ -199,7 +199,7 @@ per sector, technology, and year. Rows are labelled by `Emissions_category`:
 | Direct (split by ghg type) | at-site emissions, split into CO₂ / CH₄ / N₂O using the **`ghg_splits`** sheet — note these splits are **per sector**, not per site or technology |
 | Direct_and_Indirect | everything released, at-site + upstream |
 | Electricity | upstream emissions of purchased grid electricity only |
-| Hydrogen | upstream emissions of purchased hydrogen only — hydrogen's intensity is recomputed from the *solved* blue/green/grey mix ([fct_create_emissions_tables.R:268](../../R/fct_create_emissions_tables.R#L268)) |
+| Hydrogen | upstream emissions of purchased hydrogen only: hydrogen's intensity is recomputed from the *solved* blue/green/grey mix ([fct_create_emissions_tables.R:268](../../R/fct_create_emissions_tables.R#L268)) |
 | Captured | what CCS technologies captured |
 | Negative | rows whose net emissions are below zero (BECCS) |
 
