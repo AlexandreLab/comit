@@ -21,15 +21,22 @@ from carb3 import load, sets
 # at grade 3. ``known_activity`` is 1.0 PJ/yr, so quantity is the share itself.
 DAIRY_G2 = ("fx-dairy", "process_hot_water_and_steam", "heat_60_100")
 DAIRY_G3 = ("fx-dairy", "process_hot_water_and_steam", "heat_100_150")
-DAIRY_G4 = ("fx-dairy", "direct_heating", "heat_150_400")
+# The spray dryer's top segment, 150 to 200 °C: a drying duty, so it sits on a drying band
+# (§3.4), not on a heat band. It is the dairy's only grade-4 duty.
+DAIRY_DRY_G4 = ("fx-dairy", "direct_heating", "drying_150_400")
 # The spray dryer's air heating, 10.3 to 200 °C, split at the band edges it crosses (§3.4's
 # rule on a stream heated once through): one duty per band, each sized by the span it adds.
 DAIRY_DRY_SEGMENTS = {
-    ("fx-dairy", "direct_heating", "heat_lt60"): (1, 0.261993),
-    ("fx-dairy", "direct_heating", "heat_60_100"): (2, 0.210859),
-    ("fx-dairy", "direct_heating", "heat_100_150"): (3, 0.263574),
-    DAIRY_G4: (4, 0.263574),
+    ("fx-dairy", "direct_heating", "drying_lt60"): (1, 0.261993),
+    ("fx-dairy", "direct_heating", "drying_60_100"): (2, 0.210859),
+    ("fx-dairy", "direct_heating", "drying_100_150"): (3, 0.263574),
+    DAIRY_DRY_G4: (4, 0.263574),
 }
+# A real heat duty at grade 4 (PHEAT, process heat, at 150-400 °C), where the options join
+# offers two grade-3 heat units. The dairy has no grade-4 heat duty, so the refusal side of
+# C10 (the grade cascade) for heat is pinned here.
+HEAT_G4_ACTIVITY = "Aircraft works"
+HEAT_G4 = ("fx", "process_heating", "heat_150_400")
 DAIRY_MOT = ("fx-dairy", "site_services", "motive_power")
 
 
@@ -120,7 +127,7 @@ def test_a2_derives_structure_from_the_duty_profile(dairy: sets.ModelSets) -> No
     assert by_key[DAIRY_G2].carrier_id == "heat_60_100"
     assert by_key[DAIRY_G2].grade_rank == 2
     assert by_key[DAIRY_G3].grade_rank == 3
-    assert by_key[DAIRY_G4].grade_rank == 4
+    assert by_key[DAIRY_DRY_G4].grade_rank == 4
 
 
 def test_a2_grade_rank_is_none_only_where_the_carrier_is_not_gradeable(
@@ -138,7 +145,7 @@ def test_a2_takes_only_the_magnitude_from_the_premise(dairy: sets.ModelSets) -> 
     by_key = {d.key: d for d in dairy.duties}
     assert by_key[DAIRY_G2].quantity[2021] == pytest.approx(1.0 * 0.57446)
     assert by_key[DAIRY_G3].quantity[2021] == pytest.approx(1.0 * 0.42554)
-    assert by_key[DAIRY_G4].quantity[2021] == pytest.approx(0.4 * 0.263574)
+    assert by_key[DAIRY_DRY_G4].quantity[2021] == pytest.approx(0.4 * 0.263574)
     # Flat across the horizon: the slice models no demand growth.
     assert set(by_key[DAIRY_G2].quantity) == set(load.PERIOD_YEARS)
     assert len(set(by_key[DAIRY_G2].quantity.values())) == 1
@@ -243,12 +250,14 @@ def test_c10_a_heat_pump_dryer_serves_the_low_segments_only(dairy: sets.ModelSet
 
 
 def test_only_a_dryer_serves_a_drying_duty(reference, screen) -> None:
-    """§3.5.1: for every ``DRY`` row of the duty profile, U_q holds ``DRY`` units only.
+    """§3.4: for every ``DRY`` row of the duty profile, U_q holds ``DRY`` units only.
 
-    ``unit_eligibility`` is keyed by process, and options rows offer hot-water heat pumps,
-    boilers, furnaces and ``resistance_heater_lt`` at drying processes. C10 (the grade
-    cascade) cannot refuse them where their grade reaches the duty, so this checks the
-    medium test does, on every drying row, and that each row keeps at least one dryer.
+    ``unit_eligibility`` is keyed by process, so a row offering a hot-water heat pump, a
+    boiler or a furnace at a drying process reaches the drying duty. A drying duty sits on a
+    drying band and only a dryer's output is one, so C10's (the grade cascade's) family test
+    refuses the rest; this checks it does on every drying row, and that each row keeps at
+    least one dryer. It reads the carrier from the data, so it held unchanged when drying
+    moved off the heat bands (note 25).
     """
     profile = reference.activity_process_duty_profile
     family = reference.unit.set_index("unit_id")["duty_family"]
@@ -274,17 +283,72 @@ def test_c10_a_grade_3_unit_serves_a_grade_2_duty(dairy: sets.ModelSets) -> None
     assert "boiler_lt_gas" in dairy.eligible[DAIRY_G3]
 
 
-def test_c10_a_grade_3_unit_is_refused_a_grade_4_duty(dairy: sets.ModelSets) -> None:
+def test_c10_a_grade_3_unit_is_refused_a_grade_4_duty(reference, screen) -> None:
     """The direction that matters. Nothing raises heat to a grade the plant cannot make.
 
     Getting this inequality backwards is a silent wrong answer, not a crash, which is why
-    both directions are asserted rather than one.
+    both directions are asserted rather than one. The duty is heat, not drying: the dairy's
+    grade-4 duty is the spray dryer's top segment, where a boiler is refused by family before
+    its grade is read, so it would pass for the wrong reason (note 25 check 10).
     """
-    assert "boiler_lt_gas" not in dairy.eligible[DAIRY_G4]
-    # ``boiler_lt_biomethane`` is offered at ``direct_heating`` by the options join and is
-    # still grade 3. ``resistance_heater_lt`` used to stand here; since 2026-09-25 it is the
-    # electrode steam boiler rated to band 4 (note 20 item 25) and does reach this duty.
-    assert "boiler_lt_biomethane" not in dairy.eligible[DAIRY_G4]
+    elig = reference.unit_eligibility
+    offered = set(elig.loc[
+        (elig["carb3_activity"] == HEAT_G4_ACTIVITY) & (elig["process_id"] == HEAT_G4[1]),
+        "unit_id",
+    ])
+    grade = reference.unit.set_index("unit_id")["grade_out"]
+    refused = {"boiler_lt_biomethane", "heat_pump_ht"}
+    assert refused <= offered
+    assert {int(grade[u]) for u in refused} == {3}
+    duty = sets.Duty(*HEAT_G4, 4, {2021: 1.0})
+    units = sets.eligible_units(
+        reference, duty, screen.admitted, carb3_activity=HEAT_G4_ACTIVITY
+    )
+    assert units, "the duty keeps a grade-4 unit, so the refusal is not vacuous"
+    assert not refused & units
+    assert all(int(grade[u]) >= 4 for u in units)
+
+
+def test_c10_never_crosses_heat_and_drying(reference) -> None:
+    """§3.4: drying is a grade family of its own, so C10's (the grade cascade's) family test
+    keeps a boiler off a spray dryer and a dryer off a steam duty, whatever the grades. A
+    grade-4 heat unit (``resistance_heater_lt``, the electrode steam boiler) would reach the
+    spray dryer's top segment by grade alone, and a grade-4 dryer a 150-400 °C steam duty."""
+    families = sets._grade_families(reference)
+    assert families["drying_150_400"] == "drying"
+    assert not sets._serves(_unit(4), {"heat_150_400"}, _duty("drying_150_400", 4), families)
+    assert not sets._serves(_unit(4), {"heat_150_400"}, _duty("drying_lt60", 1), families)
+    assert not sets._serves(_unit(4), {"drying_150_400"}, _duty("heat_150_400", 4), families)
+    assert not sets._serves(_unit(4), {"drying_150_400"}, _duty("heat_lt60", 1), families)
+
+
+def test_c10_drying_runs_as_heat_does(reference) -> None:
+    """Note 25 check 7, on carb3's side: a hotter drying band serves a cooler drying duty, and
+    a grade-2 dryer is refused a grade-3 one."""
+    families = sets._grade_families(reference)
+    assert sets._serves(_unit(4), {"drying_150_400"}, _duty("drying_60_100", 2), families)
+    assert sets._serves(_unit(2), {"drying_60_100"}, _duty("drying_60_100", 2), families)
+    assert not sets._serves(_unit(2), {"drying_60_100"}, _duty("drying_100_150", 3), families)
+
+
+def test_no_dryer_serves_a_duty_that_is_not_drying(reference, screen) -> None:
+    """Note 25 check 5: over the whole duty profile, no dryer is in U_q of a duty that is not
+    ``DRY``. Before drying had its own carriers, 11 options rows let a dryer serve hot water,
+    process heat or steam, among them two at Paper Mill ``paper_machine_drying``."""
+    profile = reference.activity_process_duty_profile
+    family = reference.unit.set_index("unit_id")["duty_family"]
+    dryers = set(family[family == "DRY"].index)
+    rows = profile[profile["duty_family"] != "DRY"]
+    assert len(rows) > 0
+    for _, row in rows.iterrows():
+        rank = None if pd.isna(row["grade_rank"]) else int(row["grade_rank"])
+        duty = sets.Duty(
+            "fx", str(row["process_id"]), str(row["carrier_id"]), rank, {2021: 1.0}
+        )
+        units = sets.eligible_units(
+            reference, duty, screen.admitted, carb3_activity=str(row["carb3_activity"])
+        )
+        assert not units & dryers, (row["carb3_activity"], row["process_id"], sorted(units))
 
 
 def test_c10_a_grade_2_unit_is_refused_a_grade_3_duty(dairy: sets.ModelSets) -> None:

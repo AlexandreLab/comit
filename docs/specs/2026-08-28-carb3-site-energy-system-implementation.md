@@ -19,7 +19,7 @@
 
 ## 1. Scope, inputs, conventions, and how to read this
 
-*Section last updated: 2026-10-07*
+*Section last updated: 2026-12-05*
 
 ### 1.1 What this document is
 
@@ -87,7 +87,7 @@ Label families in this document, and where each is defined:
 | Term | Meaning |
 |---|---|
 | **Carrier** | Anything that flows and balances: gas, electricity, hydrogen, biomethane, CO₂, and heat at a grade |
-| **Grade** | A temperature band on a heat or a cooling carrier. Ordered within its family, and the cascade runs one way only: down the heat bands, up the cooling bands (C10, the grade cascade) |
+| **Grade** | A temperature band on a heat, a drying or a cooling carrier. Ordered within its family, and the cascade runs one way only: down the heat and drying bands, up the cooling bands (C10, the grade cascade) |
 | **Duty** | What a process requires: a quantity of a carrier at a grade. The demand side |
 | **Unit** | What converts between carriers. The supply side. Boiler, heat pump, kiln, CHP, PV, battery |
 | **Hybrid unit** | A co-located package at a **fixed sizing ratio**, e.g. `pv_battery_2h`. One unit, one capex, one coefficient set (PD2) |
@@ -199,7 +199,7 @@ it, do not model it.
 
 ## 3. Data model
 
-*Section last updated: 2026-12-04*
+*Section last updated: 2026-12-05*
 
 **Twenty-six entities.** Every one of them is defined here in full: fields, types, units,
 keys and validation rules. Four are supplied by the CaRB3 stock model, nine by the
@@ -650,8 +650,8 @@ Anything that flows and balances: a fuel, electricity, hydrogen, CO₂, or heat 
 | `carrier_id` | string | — | yes | PK | — |
 | `carrier_name` | string | — | yes | — | — |
 | `carrier_kind` | enum{primary, intermediate, product, emission} | — | yes | — | Decides emissions attribution (§7) |
-| `is_gradeable` | boolean | — | yes | — | True only for heat and cooling |
-| `grade_family` | enum{heat, cooling} | — | no | — | Required if `is_gradeable`, absent otherwise. Decides which way the family's cascade runs (C10) |
+| `is_gradeable` | boolean | — | yes | — | True only for heat, drying and cooling |
+| `grade_family` | enum{heat, drying, cooling} | — | no | — | Required if `is_gradeable`, absent otherwise. Decides which way the family's cascade runs (C10) |
 | `grade_rank` | integer | — | no | — | Required if `is_gradeable`. Ordered by temperature within `grade_family`, rank 1 coldest, unique within the family. Heat: higher serves lower. Cooling: lower serves higher |
 | `grade_label` | string | °C | no | — | Required if `is_gradeable`, e.g. `150-400C`, `0-15C` |
 | `is_indirect` | boolean | — | yes | — | Emissions counted as indirect. **Config, not a hardcoded list** |
@@ -724,7 +724,8 @@ circular. Every duty family therefore resolves to a carrier that represents the 
 
 | Duty family | Carrier | Kind | Boundary |
 |---|---|---|---|
-| `LTH`, `HTH`, `STM`, `DRY`, `SPC`, `PHEAT` | graded heat, `heat@band` (`grade_family` heat) | intermediate, gradeable | **internal** — `may_import` and `may_export` both false |
+| `LTH`, `HTH`, `STM`, `SPC`, `PHEAT` | graded heat, `heat@band` (`grade_family` heat) | intermediate, gradeable | **internal** — `may_import` and `may_export` both false |
+| `DRY` | graded drying air, **`drying@band`** (`grade_family` drying) | intermediate, gradeable | **internal** |
 | `MOT` | **`motive_power`** | intermediate, not gradeable | **internal** |
 | `REF` | graded cooling, **`cooling@band`** (`grade_family` cooling) | intermediate, gradeable | **internal** |
 | `OTH` | whichever of the above the underlying service is, or **`electric_service`** where it is none of them | intermediate, not gradeable | **internal** |
@@ -768,7 +769,7 @@ process presents an `EN` duty, and §3.3's enum does not admit one. It survives 
 
 **The grade band sets decide eligibility.** Where the lines are drawn decides which units are
 eligible for which duty — two bands let one heat pump serve an 80 °C duty and a 120 °C one,
-four bands separate them. There are two families, and each is a set of `carrier` rows:
+four bands separate them. There are three families, and each is a set of `carrier` rows:
 
 | `grade_family` | `carrier_id` | `grade_rank` | `grade_label` | What sits there |
 |---|---|---|---|---|
@@ -778,9 +779,34 @@ four bands separate them. There are two families, and each is a set of `carrier`
 | heat | `heat_150_400` | 4 | `150-400C` | Medium- and high-pressure steam, dryers, fired heaters |
 | heat | `heat_400_1000` | 5 | `400-1000C` | Furnaces, reformers, calcination below 1000 °C |
 | heat | `heat_gt1000` | 6 | `>1000C` | Kilns, melting, ironmaking |
+| drying | `drying_lt60` | 1 | `<60C` | The first segment of a spray dryer's air heating |
+| drying | `drying_60_100` | 2 | `60-100C` | Malt kilning; leather, pottery and tile drying |
+| drying | `drying_100_150` | 3 | `100-150C` | Brick, mill and salt drying |
+| drying | `drying_150_400` | 4 | `150-400C` | Spray, chip and aggregate dryers, paint ovens |
 | cooling | `cooling_lt0` | 1 | `<0C` | Refrigeration: freezer and cold stores, brine and glycol below 0 °C, ammonia plant |
 | cooling | `cooling_0_15` | 2 | `0-15C` | Chilled water: process chilling, fermentation jackets, cleanroom and process HVAC |
 | cooling | `cooling_gt15` | 3 | `>15C` | Ambient heat rejection: cooling-tower and dry-cooler water, condenser water |
+
+**Rule (drying is a family of its own, because a carrier carries no medium).** A drying duty
+needs hot air in contact with the product. A boiler, a hot-water heat pump or a furnace
+delivers its heat in water, steam or a flue and cannot serve it, and a band says nothing about
+what carries the heat. A drying duty therefore sits on a **drying** band, and a dryer's primary
+output is one, so C10 (the grade cascade) keeps every other unit off a drying duty by its
+family test, and keeps every dryer off a heat duty the same way. The drying bands are the heat
+bands' first four, with the same edges and labels, so a dryer's `grade_out` reads as a heat
+unit's does and the cascade runs the same way; no drying duty sits above 400 °C. **No unit
+draws a drying carrier**: hot air on the product is used where it is made, so a dryer's output
+reaches its duty through $z_{u,q,t}$ and is never released into C8 (carrier balance), which
+needs no rule of its own. V34 (duties are services at a grade) legs (e) to (h) check all of
+this, since nothing else would.
+
+`dryer_steam` is the bridge from the heat family: it draws `heat_150_400` as an `aux_input` and
+makes `drying_100_150`, which is what a steam-coil dryer does. It is offered only where a unit
+that makes `heat_150_400` is eligible at the same activity, and today no drying activity has
+one, so it stays in the unit library and is offered nowhere
+([notes/20](../notes/20_reference_data_open_questions.md) item 79). Indirect drying at lower
+temperatures, a coil that turns a hot-water or low-pressure steam band into drying air, has no
+unit yet.
 
 **Band edges read as the labels read.** A band includes its lower edge and excludes its upper
 one, so `60-100C` is 60 ≤ T < 100 and `0-15C` is 0 ≤ T < 15; `<60C` and `<0C` are open
@@ -801,7 +827,7 @@ dryer is the case: a milk powder spray dryer draws outside air and heats it to a
 heat recovered from its own exhaust, directly or through a heat pump, can cover the low part of
 that rise. [Liang et al. (2022)](https://orbit.dtu.dk/en/publications/full-electrification-opportunities-of-spray-dryers-in-milk-powder/)
 report that those methods "are not state-of-the-art for heating the air above ~80 °C". Placing
-the whole duty in `heat_150_400` hides that retrofit, which is the realistic one: heat pump
+the whole duty in `drying_150_400` hides that retrofit, which is the realistic one: heat pump
 preheat, then a higher-grade top-up. Such a duty is therefore written as one row per band the
 rise crosses, a **band segment**. Segment $b$ is the part of the rise lying in band $b$, whose
 edges are $[\text{low}_b, \text{high}_b)$ (an open band edge counts as unbounded), and it takes
@@ -838,8 +864,8 @@ Three conditions, all of which must hold:
 
 **A band segment is one stream's physics, not a second technology.** §3.3 forbids splitting a duty
 because two technologies serve it; here the shares are fixed by temperatures alone and say
-nothing about who serves each segment. Only a `DRY` unit serves a segment (§3.5.1), and among
-the dryers C10 (the grade cascade) decides: an incumbent dryer whose `grade_out` reaches the
+nothing about who serves each segment. Only a dryer serves a segment, since only a dryer's
+output is a drying band (the rule above), and among the dryers C10 (the grade cascade) decides: an incumbent dryer whose `grade_out` reaches the
 delivery temperature still serves every segment, so the base year is unchanged, and a heat-pump
 dryer at grade 2 reaches the segments below 100 °C only. **Any allocation the LP picks can be
 built as heaters in series.** A unit is eligible only for segments at or below its grade, so the
@@ -854,17 +880,18 @@ evaporator from the dryer. The other rank-3 and rank-4 `DRY` rows fail as well: 
 reads no temperature, gives a delivery temperature only, or describes recirculated air
 ([notes/20](../notes/20_reference_data_open_questions.md) item 71).
 
-**The cascade runs opposite ways in the two families, and never between them.** Heat at a
+**The cascade runs one way in each family, and never between families.** Heat at a
 higher rank may serve a heat duty at a lower rank — a 150–400 °C steam boiler serves a 120 °C
-duty. Cooling at a **lower** rank may serve a cooling duty at a higher rank — a −25 °C brine
+duty. Drying runs as heat does: a 200 °C gas dryer serves every segment of a spray dryer. Cooling at a **lower** rank may serve a cooling duty at a higher rank — a −25 °C brine
 chiller can meet a 7 °C chilled-water duty, while a cooling tower's 25 °C water cannot meet a
-freezer store. C10 (the grade cascade) states both through `grade_family`.
+freezer store. C10 (the grade cascade) states all three through `grade_family`.
 
 **The six heat bands are the reference build's set, open for review**, and the placement rule
 above is the one that build used; both are in
 [notes/20](../notes/20_reference_data_open_questions.md) §C. The three cooling bands are the
 minimum that keeps an ambient-temperature supply off a sub-zero duty and gives a chiller a
-coefficient per band rather than one for all.
+coefficient per band rather than one for all. The four drying bands copy the heat bands they
+sit beside, and V34 (duties are services at a grade) leg (h) keeps the two ladders the same.
 
 **Rule (reject heat is carried by its source class, not by its band).** A `reject` row (§3.6)
 says what made the heat, because that decides how hard it is to recover: a gas boiler's clean
@@ -911,7 +938,7 @@ unit by `fuel_carrier_id` and enters the balance through the unit's `fuel_input`
 | `duty_family` | string | — | no | — | Required on a fuelled `converter` whose `spine` = service. Generators, storage and hybrids leave it blank, since they produce or shift a carrier and serve no duty; so does `anaerobic_digester`, which turns feedstock into biogas |
 | `process_id` | string | — | no | → `activity_process_register` | Required if `spine` = chemistry |
 | `fuel_carrier_id` | string | — | no | → `carrier` | **D13.** The one carrier the unit burns or draws as its fuel, which is what makes `boiler_lt_gas` and `boiler_lt_hydrogen` two units. Set on 132 of the 148 units in `unit.csv` and blank where a unit has no single fuel. Where the unit holds a `fuel_input` row (§3.6) the two name the same carrier. **A unit that names a fuel and holds no `fuel_input` row burns it free, and the admission screen drops it** (§5.7) |
-| `grade_out` | integer | — | no | → `carrier` | The furthest band it can deliver, in the `grade_family` of its primary output: the **highest** heat rank, or the **lowest** (coldest) cooling rank (§3.4). Required where the primary output is gradeable |
+| `grade_out` | integer | — | no | → `carrier` | The furthest band it can deliver, in the `grade_family` of its primary output: the **highest** heat or drying rank, or the **lowest** (coldest) cooling rank (§3.4). Required where the primary output is gradeable |
 | `grade_in_max` | integer | — | no | → `carrier` | Max heat grade rank it can consume as a source. Heat only |
 | `capex` | real | £m per capacity unit | yes | — | ≥ 0. **Levelised over components if hybrid** |
 | `fixed_opex` | real | £m/yr per capacity unit | yes | — | ≥ 0 |
@@ -990,39 +1017,38 @@ sector specificity lives.**
 |---|---|---|---|---|---|
 | `unit_id` | string | — | yes | PK part → `unit` | — |
 | `carb3_activity` | string | — | yes | PK part | → `activity_process_register` |
-| `process_id` | string | — | no | PK part | → `activity_process_register`. **Blank ⇒ activity-level supply**: the row reaches every process of `carb3_activity`, and the carrier and grade test of C10 (the grade cascade), not the key, decides which duties the unit may serve. 142 of the 3,773 rows in `unit_eligibility.csv` are blank. Where a unit has both an exact-process row and an activity-level row, the exact row wins |
+| `process_id` | string | — | no | PK part | → `activity_process_register`. **Blank ⇒ activity-level supply**: the row reaches every process of `carb3_activity`, and the carrier and grade test of C10 (the grade cascade), not the key, decides which duties the unit may serve. 142 of the 3,676 rows in `unit_eligibility.csv` are blank. Where a unit has both an exact-process row and an activity-level row, the exact row wins |
 | `min_duty` | real | PJ/yr or Mt/yr | no | — | Below this the unit is not offered at all |
 | `max_share` | real | fraction | no | — | ∈ [0, 1]. Cap on this unit's share of the duty, $z_{u,q,t} \le \texttt{max\_share} \times D_{q,t}$. **0 is a hard prohibition**: the unit is removed from $U_q$, not bounded. Four rows carry one, one of them 0 |
 | `earliest_year` | integer | year | no | — | Availability |
 | `provenance` | enum{comit_reuse, bref, proxy} | — | yes | — | D6 |
 
 **A unit is offered for a duty of its own family, or of a family that takes the same
-medium.** C10 (the grade cascade) sees temperature only, not what carries the heat, so a
-grade test alone would offer a direct-fired dryer or a furnace to a hot-water duty — a dryer
-heats air in contact with the product and cannot fill an LPHW circuit. `unit_eligibility`
-therefore joins on the family first, with two groups whose units serve one another by grade:
+medium.** Within the heat family C10 (the grade cascade) sees temperature only, not what
+carries the heat, so a grade test alone would offer a furnace to a hot-water duty, and a furnace
+fires a flue and cannot fill an LPHW circuit. A dryer needs no such guard, since its carrier
+is not a heat band (§3.4). `unit_eligibility` therefore joins on the family first, with two
+groups whose units serve one another by grade:
 
 | Duty family | Also served by units of | Why |
 |---|---|---|
 | `LTH`, `SPC`, `STM` | the other two | All three are hot water or steam, raised by a boiler, heat pump or CHP. `STM` has no plain boiler of its own, and a steam duty is what the `LTH` boiler makes |
 | `PHEAT` | `HTH` | Both are fired process heat; a refinery's reformer or cracker furnace is a high-temperature furnace |
 
-`DRY`, `HTH` and `REF` are served by their own family only. A duty on a non-gradeable service
+`HTH` and `REF` are served by their own family only, and `DRY` by its carrier. A duty on a non-gradeable service
 carrier — `motive_power`, `electric_service` — is matched on the carrier, whatever the unit's
 family: `motor_elec` serves an `OTH` row whose service is shaft work. Within those families
 C10 still decides which unit serves which duty, and V19 (no unit eligible beyond its
 `grade_out`) asserts it.
 
-**A `DRY` duty takes `DRY` units only, and the LP builder applies it again at load.** The
-rebuilt family rows already respect it, but `unit_eligibility` is keyed by process, so an
-evidence row the options join wrote offers its unit to every duty at that process, and C10
-cannot refuse one whose grade reaches the duty: `resistance_heater_lt`, a hot-water unit, took
-`mvp-dairy`'s spray dryer that way, and once §3.4's band segments put part of a drying duty below
-150 °C, `heat_pump_ht` and a biomethane boiler reached it too. The rule holds for **every** `DRY`
-duty, not only a band-segmented one, because the medium argument does not depend on the split;
-the split only exposed it. Every `DRY` row of the reference build keeps at least six `DRY` units
-after it, so none becomes unservable. `HTH` and `REF` need no such check today: no `HTH` duty sits
-below rank 5, where only furnaces and kilns reach, and C10 never crosses from heat to cooling.
+**A row is keyed by process, so it reaches every duty there.** An evidence row the options
+join wrote offers its unit to every duty at that process, and only C10 (the grade cascade)
+stands between the unit and a duty its grade reaches. For a drying duty the family test is
+enough: a hot-water unit offered at a drying process makes a heat band and is refused, and a
+dryer offered at a process with no drying duty makes a drying band and serves nothing there.
+Rows that serve no duty at their process are counted, as an advisory, by `make data-report`.
+`HTH` and `REF` need no further check today: no `HTH` duty sits below rank 5, where only
+furnaces and kilns reach, and C10 never crosses families.
 
 **`min_duty` replaces the MILP binary.** COMIT introduces a binary per hydrogen technology
 per site when a minimum plant size is set (`R/fct_constraints_hydrogen.R:650`,
@@ -1983,7 +2009,7 @@ model wants it or not.
 
 ## 5. The optimisation model
 
-*Section last updated: 2026-12-04*
+*Section last updated: 2026-12-05*
 
 **This section is authoritative.** Everything else serves it.
 
@@ -2010,8 +2036,8 @@ model wants it or not.
 | $\mathcal{C}^{\text{burn}}_u$ | Carriers $u$ consumes that are `primary` and not `is_indirect`. **Fuel emissions attach here and nowhere else**, whatever role the row carries (§3.6) |
 | $\mathcal{K}$ | The premise's connections |
 | $g(c)$ | Grade rank of carrier $c$, where gradeable. Ordered by temperature, rank 1 coldest (§3.4) |
-| $f(c)$ | Grade family of carrier $c$ — `carrier.grade_family`, heat or cooling — where gradeable |
-| $\omega_f$ | Serving direction of grade family $f$: $\omega_{\text{heat}} = +1$, $\omega_{\text{cooling}} = -1$ |
+| $f(c)$ | Grade family of carrier $c$ (`carrier.grade_family`: heat, drying or cooling), where gradeable |
+| $\omega_f$ | Serving direction of grade family $f$: $\omega_{\text{heat}} = \omega_{\text{drying}} = +1$, $\omega_{\text{cooling}} = -1$ |
 | $\hat g(c)$ | **Service rank**, $\hat g(c) = \omega_{f(c)}\,g(c)$. Within one family, a higher service rank may serve a lower one: hotter heat, colder cooling |
 
 **The periods are data, not a formula.** $\mathbf{y}$ is an input to the model — the
@@ -2104,11 +2130,9 @@ collapsed, not ignored. C11 and $Z^{\text{net}}$ are not built, and `import_pric
 forms are numerically identical there. $z^{\circ}_{u,t}$ exists, per carrier, for **supply units**
 (units that serve no duty and make a carrier no duty asks for: a kiln's `clinker`, a capture
 train's `co2_captured`) and for **duty units whose primary output another model unit draws**
-(`heat_pump_lt_air` releases `heat_60_100` that `heat_pump_ht` lifts). **A `DRY` unit is never
-released**: its heat is air in contact with the product, and a carrier is a band with no medium,
-so without the bar a gas dryer's hot air would feed `dryer_steam`'s steam coil and a heat-pump
-dryer's would feed `heat_pump_ht`'s water circuit, routes §3.4's band segments made reachable. It
-is the medium argument the eligibility join keeps the duty family for (§3.5.1). A unit with neither has
+(`heat_pump_lt_air` releases `heat_60_100` that `heat_pump_ht` lifts). A dryer is never
+released, and needs no rule for it: its primary output is a drying band, which no unit draws
+(§3.4). A unit with neither has
 no $z^{\circ}$ column, which is the same as $z^{\circ}_{u,t}=0$. Because a released unit can then
 run past its duty and export the rest, $x_{c,t}$ is bounded by the connection's
 `export_capacity` run flat out ($\text{MW}\times 0.031536$ PJ/yr) for an energy carrier, a blank
@@ -2436,13 +2460,13 @@ every period the premise's cluster (§3.1 `cluster_id`) cannot take the carrier,
 parameter and the LP has no decision to make about whether a pipeline exists. Hydrogen
 import availability and `capacity_limit` are not yet enforced.
 
-**C10 — Grade cascade, heat and cooling.** A unit may serve a graded duty only in its own grade
+**C10 — Grade cascade, heat, drying and cooling.** A unit may serve a graded duty only in its own grade
 family and only at or below its output grade in service rank:
 
 $$z_{u,q,t} = 0 \quad \text{where } f\big(c^{\star}_u\big) \neq f\big(\text{carrier}(q)\big) \;\text{ or }\; \omega_{f}\,\text{grade\_out}(u) < \hat g\big(\text{carrier}(q)\big), \qquad h_{c \to c',t} \text{ exists only where } f(c') = f(c),\ \hat g(c') < \hat g(c)$$
 
-with $f$ the duty carrier's family. For heat, $\omega_f = +1$ and the test is the familiar
-$\text{grade\_out}(u) < g$; for cooling, $\omega_f = -1$ and it becomes
+with $f$ the duty carrier's family. For heat and drying, $\omega_f = +1$ and the test is the
+familiar $\text{grade\_out}(u) < g$; for cooling, $\omega_f = -1$ and it becomes
 $\text{grade\_out}(u) > g$ — a chiller whose coldest band is warmer than the duty's cannot
 serve it. In practice the first is enforced by **eligibility at load** rather than as a row in
 the LP — a unit failing it is not in $U_q$, so the variable is never created — which is why
@@ -2455,16 +2479,20 @@ applies C10 as an eligibility filter** when it builds $U_q$ (`carb3/src/carb3/se
 grade.** A steam boiler at 150–400 °C serves a 120 °C duty; a heat pump capped at 100 °C does
 not. A −25 °C brine chiller serves a 7 °C chilled-water duty; a cooling tower does not serve a
 freezer store. Stating it as physics rather than as a technology-to-process mapping is what
-lets a new unit be added without editing a mapping table. The cascade has two sides and the
+lets a new unit be added without editing a mapping table. Drying air runs as heat does: a
+200 °C gas dryer serves every segment of a spray dryer, and a 100 °C heat-pump dryer the two
+lowest only. The cascade has two sides and the
 algebra covers both: on the duty side a unit in several $U_q$ serves each through its own
 $z_{u,q,t}$, sharing one capacity through C2; on the carrier side $h$ in C8 carries heat down
-the heat ladder and cooling up the cooling ladder, and nothing carries either the other way.
+the heat ladder, drying air down the drying ladder and cooling up the cooling ladder, and
+nothing carries any of them the other way or into another family.
 
 **The direction is data, not code.** It is read from `carrier.grade_family` through
 $\omega_f$, so an implementation holds one comparison on $\hat g$ rather than a branch per
 family. A heat-family `grade_out` compared against a cooling duty's rank is meaningless, and
 the family test above is what stops it: without it a boiler with `grade_out` 3 would pass the
-heat test against a rank-2 cooling duty.
+heat test against a rank-2 cooling duty, and against a rank-2 drying duty, which it cannot
+serve because it makes no hot air.
 
 **C11 — Connection capacity.** Per connection, never summed across connections, and over
 **connection-indexed flows only** — a delivered fuel arriving at $m_{c,t}$ with no connection
@@ -2840,7 +2868,7 @@ degeneracy that would otherwise let the solver report either of two equal-cost a
 
 ## 10. Validation
 
-*Section last updated: 2026-12-04*
+*Section last updated: 2026-12-05*
 
 ### 10.1 Scopes
 
@@ -2918,7 +2946,7 @@ pass mark.
 | V16 | batch | yes | Connection peak is rebuilt correctly from the solved pathway |
 | V17 | premise | yes | Vintage and stranding per unit. An abatement unit inherits the **minimum** remaining life over the hosts named in `unit_abatement_host` (§3.5.3), and strands nothing while any of them stands |
 | **V18** | premise | yes | **Carrier balance closes to 1e-6 at every carrier node, every period** |
-| **V19** | load | yes | No unit is eligible for a duty beyond its `grade_out` in service rank, nor for a graded duty outside the `grade_family` of its primary output (C10, the grade cascade): no heat unit above its rank, no cooling unit at a band colder than it reaches. Asserted at load, not per premise |
+| **V19** | load | yes | No unit is eligible for a duty beyond its `grade_out` in service rank, nor for a graded duty outside the `grade_family` of its primary output (C10, the grade cascade): no heat or drying unit above its rank, no cooling unit at a band colder than it reaches. Asserted at load, not per premise |
 | **V20** | load | yes | Five legs, all on the archetype and hybrid-unit data — see below |
 | **V21** | load | yes | The price wedge $p^{\text{exp}} < p^{\text{imp}}$ holds strictly for every carrier and period |
 | **V22** | premise | yes | Emissions attribution closes across a carrier chain — four legs, see below |
@@ -2933,7 +2961,7 @@ pass mark.
 | **V31** | load | yes | **Role and sign agree (§3.6).** `(unit_id, carrier_id, role)` is unique; `fuel_input`, `aux_input` and `emission_input` carry a negative coefficient and `primary_output`, `coproduct`, `reject` and `emission` a positive one; `emission` and `emission_input` appear on an emission carrier and no other role does. Exactly one `primary_output` per unit with coefficients |
 | **V32** | load + premise | yes | **The site boundary is honoured (D16).** (a) connection-indexed $m_{c,k,t}$ and $x_{c,k,t}$ are declared only where `carrier.may_import` / `carrier.may_export` is true **and** a `premise_connection` row carries the carrier; site-level $m_{c,t}$ only where `may_import` is true and **no** connection carries it; nothing of either kind where the flag is false; (b) no `process_duty` row and no `activity_process_duty_profile` row names a `product` carrier whose `may_export` is false; (c) `may_import` and `may_export` are both false on every `emission` and every `intermediate` carrier. Failure names the carrier |
 | **V33** | load + premise | yes | **Plant is named one unit at a time.** (a) every `premise_process_unit` row (§3.10.2) names a unit that `unit_eligibility` admits for that process at the premise's activity, the rows of one parent name a unit twice only with different `commissioned_year` values, and `capacity_share` where given is present on every row of that parent and sums to 1 within 1e-6; (b) every `abatement` unit has at least one `unit_abatement_host` row (§3.5.3), each host is a `converter` on the same `process_id`, and no unit hosts itself; (c) the remaining life used for an abatement unit equals the **minimum** over its hosts. Failure names the unit |
-| **V34** | load | yes | **Duties are services at a grade (§3.3, §3.4).** (a) no `activity_process_duty_profile` or `process_duty` row names a `primary` or `emission` carrier, whatever its family — an `OTH` row on `electricity` fails here; (b) every row on a gradeable carrier carries a `grade_rank`, equal to that carrier's own, and no row on a non-gradeable carrier carries one; (c) each family's rows sit on the carrier §3.4's table names for it — `REF` on a cooling band, the six heat families on a heat band, `MOT` on `motive_power` — and no row carries `EN`, `NEUOTH` or `HRS`; (d) every gradeable carrier has a `grade_family`, and `grade_rank` is unique within it. Failure names the row |
+| **V34** | load | yes | **Duties are services at a grade (§3.3, §3.4).** (a) no `activity_process_duty_profile` or `process_duty` row names a `primary` or `emission` carrier, whatever its family — an `OTH` row on `electricity` fails here; (b) every row on a gradeable carrier carries a `grade_rank`, equal to that carrier's own, and no row on a non-gradeable carrier carries one; (c) each family's rows sit on the carrier §3.4's table names for it — `REF` on a cooling band, the five heat families on a heat band, `DRY` on a drying band, `MOT` on `motive_power` — and no row carries `EN`, `NEUOTH` or `HRS`; (d) every gradeable carrier has a `grade_family` of the three, and `grade_rank` is unique within it; (e) a duty row is `DRY` if and only if its carrier is a drying band; (f) a unit is `DRY` if and only if its primary output is a drying band; (g) no `unit_input_output` input row names a drying band, which is what keeps a dryer's output out of C8 (carrier balance); (h) each drying band's `grade_label` is that of the heat band of the same rank. Legs (d) for the family, and (e) to (g), are refused at load as well. Failure names the row |
 | **V35** | premise | yes | **A cap is not routed through a consumer (C13, §5.5).** On fixtures where a capped unit's output pays to launder: (a) with C13 off the unit exceeds its share, so the fixture bites; (b) with C13 on, its own dispatch plus its traced energy in the duty stays within $s\,D$; (c) a 0.00 prohibition blocks routing into its own process but not into another; (d) the route through a capped unit's reject heat, into a unit drawing its reject carrier, is closed as well as the $z^{\circ}$ one; (e) a consumer's output carries the capped unit's energy at $\eta_w$, never its ambient gain; (f) the energy follows a consumer's by-products, not only its primary output; (g) an uncapped use (export, disposal, another duty) absorbs it rather than barring the unit; (h) a release with no duty is followed through to the barred duty; (i) output is read net, so a store is never a source; (j) a premise with nothing traced builds no C13 variable or row. Failure names the unit and the duty |
 | **V36** | load | yes | **Reject heat by source class (§3.4, §3.5).** (a) every `reject` row lands on a reject source class or on `heat_lt60`, and each class carrier is `intermediate`, not gradeable, `energy`, `may_dispose` true and `may_import` and `may_export` false; (b) every class is made by at least one `reject` row and drawn by at least one recovery unit, except the classes §3.4's table leaves without one, which nothing may draw; (c) a recovery unit draws exactly one class, and unless it takes a work input its `grade_out` is no hotter than the band §3.4 allows for that class; (d) a recovery unit carries a positive `min_viable_scale` stated in PJ/yr of the class it draws. Failure names the unit or the class |
 | **V37** | load + premise | yes | **A capture rate is a fraction of its hosts' streams (§3.6, C14).** At load: (a) every `emission_input` row on an `abatement` unit lies in $[-1, 0)$, an `abatement` unit with any coefficient rows holds at least one such rate, and the emission-coefficient band skips exactly those rows and no others; (b) each carrier a train holds a rate on is produced by at least one of its hosts, with fuel CO₂ re-derived from the hosts' burnt `primary`, non-`is_indirect` carriers and their `biogenic_fraction` as A6 does. After the solve (§5.7, check 6): (c) no train captures more of a carrier than $\nu$ times its hosts' gross production; (d) within one host the captured streams stand in that host's production proportions; (e) the trains on one host treat at most its activity in total; (f) the reported biogenic credit equals $10^{-3}\pi_t\sum\Gamma$ on the `zero_rated` carriers. Failure names the train, the carrier and the leg |
@@ -2982,6 +3010,7 @@ write. Its scope is the whole built problem, not just A3 and A4: the archetype m
   carrier balance closure          ───▶ V18               premise
   grade cascade, both ways (C10)   ───▶ V19               load
   duties are services at a grade   ───▶ V34               load
+  drying is a carrier family       ───▶ V34 (e)-(h)       load
   a cap is not routed (C13)        ───▶ V35               premise
   reject heat by source class      ───▶ V36 (a)-(c)       load
   recovery unit minimum size       ───▶ V36 (d)           load

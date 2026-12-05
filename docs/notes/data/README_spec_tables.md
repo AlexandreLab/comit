@@ -21,13 +21,13 @@ the spec calls `activity_process_energy_share`.
 
 | File | Spec entity | Rows | Built by | Report |
 |---|---|---:|---|---|
-| `carrier.csv` | §3.4 `carrier` | 53 | coordinator (skeleton) + lane `carriers` (factors) + lane `units` (product carriers); the five reject source classes on 2026-10-02 (note 23) | `build/DONE_carriers.md` |
+| `carrier.csv` | §3.4 `carrier` | 57 | coordinator (skeleton) + lane `carriers` (factors) + lane `units` (product carriers); the five reject source classes on 2026-10-02 (note 23); the four drying bands on 2026-12-05 (note 25) | `build/DONE_carriers.md` |
 | `activity_process_duty_profile.csv` | §3.3 `activity_process_duty_profile` | 538 | lanes `duty_a`, `duty_b`; the dairy spray dryer split into band segments on 2026-10-02 (note 20 item 71), and every `site_services` electricity row split three ways the same day (note 20 item 72) | `build/DONE_duty_a.md`, `build/DONE_duty_b.md`; field guide and how it is read: [README_duty_profile.md](README_duty_profile.md) |
 | `carb3_comit_process_crosswalk.csv` | the process-level join T17 asked for (no spec entity) | 375 | lanes `duty_a`, `duty_b` | same |
 | `unit.csv` | §3.5 `unit` | 148 | lane `units`; `chiller_electric_lt0` added by note 22 Task 10, `kiln_ht_gas`, `engine_mot_gas` and `cooling_tower_wet` by the PR #64 decisions; the two mobile-plant units, `potline_prebake_elec` and `lime_kiln_sugar_coke` on 2026-09-26; the three reject-heat recovery units on 2026-10-02 (note 23) | `build/DONE_units.md` |
-| `unit_input_output.csv` | §3.6 `unit_input_output` | 477 | lane `units`; 28 reject rows moved to source-class carriers and the coal and oil flue rows removed on 2026-10-02 (note 23) | same |
+| `unit_input_output.csv` | §3.6 `unit_input_output` | 477 | lane `units`; 28 reject rows moved to source-class carriers and the coal and oil flue rows removed on 2026-10-02 (note 23); the 8 dryers' outputs moved to the drying bands on 2026-12-05 (note 25) | same |
 | `unit_bill_of_materials.csv` | §3.5.2 `unit_bill_of_materials` | 24 | lane `units` | same |
-| `unit_eligibility.csv` | §3.5.1 `unit_eligibility` | 3,773 | lane `eligibility`; family rows rebuilt from the join by `build/rebuild_eligibility_join.py` (note 22 Task 10) | `build/DONE_eligibility.md`, the script's docstring |
+| `unit_eligibility.csv` | §3.5.1 `unit_eligibility` | 3,676 | lane `eligibility`; family rows rebuilt from the join by `build/rebuild_eligibility_join.py` (note 22 Task 10); 97 rows deleted on 2026-12-05 (note 25, note 20 item 79) | `build/DONE_eligibility.md`, the script's docstring |
 | `unit_abatement_host.csv` | §3.5.3 `unit_abatement_host` | 37 | lane `units`, 2026-09-17 | `build/DONE_units.md` §8 |
 | `decarbonisation_option_unit.csv` | the option→unit join (data-migration item C2) | 165 | lane `eligibility` | same |
 | `comit_technology_lineage.csv` | the 397-row reconciliation V1b reads (data-migration item B1) | 397 | lane `lineage` | `build/DONE_lineage.md` |
@@ -107,6 +107,21 @@ source or, where none was found, the equipment that decided the band. The two ch
 produce `cooling_0_15` at `grade_out` 2, and the ungraded `cooling` carrier is retired.
 V34 (duties are services at a grade) leg (c) is now blocking in `make data-check`.
 
+**Drying.** Added 2026-12-05 (note 25, note 20 item 79). A
+drying duty needs hot air in contact with the product, which a band carrier cannot tell from
+hot water, so drying has bands of its own with the first four heat bands' edges:
+
+| `grade_family` | `carrier_id` | `grade_rank` | `grade_label` |
+|---|---|---|---|
+| drying | `drying_lt60` | 1 | `<60C` |
+| drying | `drying_60_100` | 2 | `60-100C` |
+| drying | `drying_100_150` | 3 | `100-150C` |
+| drying | `drying_150_400` | 4 | `150-400C` |
+
+The 20 `DRY` duty rows and the 8 dryers' primary outputs sit on them, and no unit draws one.
+V34 legs (e) to (h) check that in `make data-check`, and `carb3` refuses legs (e) to (g) at
+load.
+
 ## What is thin, and known to be
 
 | Table | The gap | Where it is explained |
@@ -115,9 +130,9 @@ V34 (duties are services at a grade) leg (c) is now blocking in `make data-check
 | `unit.csv` | 15 units uncosted (thermal stores, digester, solar thermal, most hybrids); `min_viable_scale` blank except on the three reject-heat recovery units, where A2 applies it (note 23); 24 units now on published UK costs, 92 on COMIT reuse, 21 proxy | `build/DONE_units.md` §4 and §7 |
 | `unit.csv` | ~~`abates_unit_id` blank on 11 of 13 abatement units~~ — **closed 2026-09-17.** The column is gone; `unit_abatement_host.csv` carries one row per (train, host) pair, 37 rows over all 13 trains, none blank, and V33 (b) is blocking | `build/DONE_units.md` §8, note 20 item 5 |
 | `unit_input_output.csv` | Capture trains other than `ccs_amine` have no coefficients; the four standalone storage units have none either, for want of a published round-trip efficiency — they are now *expressible*, since §3.6 keys on `(unit_id, carrier_id, role)` (note 20 item 4), but not yet written | `build/DONE_units.md` G2, G8 |
-| `unit_eligibility.csv` | `min_duty` on 15 rows and `earliest_year` on 9, all from the worked examples; 3,011 of 3,773 rows are `proxy`: 3,007 rebuilt from the join (each serves a duty at its process in C10's direction with a costed unit) and the two rolling mills' 4 node rows. 135 worked-example or options rows offer a unit beyond its `grade_out` at their process; `carb3` drops them from U_q, and `make data-report` lists them under V19 | `build/rebuild_eligibility_join.py`, note 22 Task 10 |
+| `unit_eligibility.csv` | `min_duty` on 15 rows and `earliest_year` on 9, all from the worked examples; 3,002 of 3,676 rows are `proxy`: 2,998 rebuilt from the join (each serves a duty at its process in C10's direction with a costed unit) and the two rolling mills' 4 node rows. 111 worked-example or options rows offer a unit beyond its `grade_out` at their process; `carb3` drops them from U_q, and `make data-report` lists them under V19 | `build/rebuild_eligibility_join.py`, note 22 Task 10 |
 | `activity_process_duty_profile.csv` | 246 of 538 rows are `fallback`; no row is `measured` or `high` | the two duty reports |
-| `activity_default_unit.csv` | 474 of 564 rows are `assumed`; 4 name a unit that cannot serve their duty, each a named gap in note 22 Task 10; the CHP shares on 17 rows are the `sector_statistic` content | `build/DONE_default_unit.md` |
+| `activity_default_unit.csv` | 474 of 564 rows are `assumed`; 5 name a unit that cannot serve their duty, 4 of them named gaps in note 22 Task 10 and the fifth, a gas dryer as Shipbuilding `painting_coating`'s space heater, in note 20 item 79; the CHP shares on 17 rows are the `sector_statistic` content | `build/DONE_default_unit.md` |
 | `scenario_parameters.csv` | No 2021 export price, no hydrogen price, no reinforcement cost; import prices for 11 minor carriers absent | `build/DONE_carriers.md` §5 |
 | `infrastructure_scenario.csv` | `unit_tariff` and `capacity_limit` blank on every row; hydrogen `available = FALSE` everywhere because nothing published names a region | same |
 

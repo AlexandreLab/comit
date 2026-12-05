@@ -123,9 +123,9 @@ both bases.
 | `economiser_flue_clean` | `reject_flue_clean` | `heat_60_100` | LTH | LTH duties (Decision 5) |
 | `economiser_flue_solid_liquid` | `reject_flue_solid_liquid` | `heat_60_100` | LTH | LTH duties (Decision 5) |
 | `recovery_engine_exhaust` | `reject_engine_exhaust` | `heat_60_100` | LTH | LTH duties |
-| `desuperheater_chiller` | `reject_chiller_desuperheat` | `heat_lt60` | LTH and SPC | Wash water and space heat. **Not** a dryer segment: a `DRY` duty takes `DRY` units only (§3.5, the medium rule) |
+| `desuperheater_chiller` | `reject_chiller_desuperheat` | `heat_lt60` | LTH and SPC | Wash water and space heat. **Not** a dryer segment: a `DRY` duty sits on a drying band, which a heat-band unit cannot serve (§3.4, since note 25) |
 | `heat_pump_chiller_condenser` | `reject_chiller_condenser`, electricity | `heat_60_100` | LTH | LTH duties |
-| `recovery_dryer_exhaust` | `reject_dryer_exhaust` | `heat_lt60` | DRY | The `heat_lt60` segment of a `DRY` duty: air-to-air preheat of the inlet air, the same medium, so it satisfies the medium rule (note 20 item 71 split the duty so this segment exists) |
+| `recovery_dryer_exhaust` | `reject_dryer_exhaust` | `drying_lt60` (since note 25; `heat_lt60` when written) | DRY | The `drying_lt60` segment of a `DRY` duty: air-to-air preheat of the inlet air, the same medium, so its output is a drying band (note 20 item 71 split the duty so this segment exists) |
 
 **`heat_pump_lt_reject` does not disappear from food and drink sites.** It keeps drawing
 `heat_lt60`, which after phase 1 carries the 34 process-exhaust rows **and** the output of any

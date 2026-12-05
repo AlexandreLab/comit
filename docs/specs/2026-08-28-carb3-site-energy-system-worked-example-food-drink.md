@@ -306,8 +306,8 @@ information that does not vary along that axis. No unit at this premise sets
 
 ### 1.11 Reference data this premise reads
 
-**Carriers (§3.4).** Nineteen rows are in play: four graded heat, one graded cooling and five
-reject carriers, one per source class of reject heat.
+**Carriers (§3.4).** Twenty-three rows are in play: four graded heat, four graded drying air,
+one graded cooling and five reject carriers, one per source class of reject heat.
 Ranks count within a grade family (§3.4), so `cooling_0_15`'s rank 2 is the cooling family's
 chilled-water band and has nothing to do with heat rank 2.
 
@@ -323,6 +323,10 @@ chilled-water band and has nothing to do with heat rank 2.
 | `heat_60_100` | intermediate | **yes** | **2** | `60-100C` | no | energy | no | no |
 | `heat_100_150` | intermediate | **yes** | **3** | `100-150C` | no | energy | no | no |
 | `heat_150_400` | intermediate | **yes** | **4** | `150-400C` | no | energy | no | no |
+| `drying_lt60` | intermediate | **yes** (drying) | 1 | `<60C` | no | energy | no | no |
+| `drying_60_100` | intermediate | **yes** (drying) | 2 | `60-100C` | no | energy | no | no |
+| `drying_100_150` | intermediate | **yes** (drying) | 3 | `100-150C` | no | energy | no | no |
+| `drying_150_400` | intermediate | **yes** (drying) | **4** | `150-400C` | no | energy | no | no |
 | `motive_power` | intermediate | no | — | — | no | energy | no | no |
 | `cooling_0_15` | intermediate | **yes** (cooling) | 2 | `0-15C` | no | energy | no | no |
 | `reject_flue_clean` | intermediate | no | — | — | no | energy | no | no |
@@ -333,8 +337,8 @@ chilled-water band and has nothing to do with heat rank 2.
 | `co2_fuel_fossil` | **emission** | no | — | — | no | **mass** | no | no |
 | `co2_fuel_biogenic` | **emission** | no | — | — | no | **mass** | no | no |
 
-Nineteen carriers: four of them graded heat, five of them reject heat by source class, and two
-of them emissions.
+Twenty-three carriers: four of them graded heat, four graded drying air, five of them reject
+heat by source class, and two of them emissions.
 
 **Reject heat is carried by where it comes from, not by its temperature.** A gas boiler's clean
 flue, a CHP's exhaust after its own heat recovery, a spray dryer's humid and dusty exhaust and a
@@ -350,7 +354,7 @@ what D16 (the site boundary is a property of the carrier) records. `may_import` 
 declares at all, so this premise's export variable exists because the column says it may and
 the connection carries the carrier, not because §5.2 happened to leave the variable free; that
 it stays at zero is a result (§8.6).
-The thirteen `intermediate` and `emission` rows are false on both, which is V32 (c) (an emission
+The seventeen `intermediate` and `emission` rows are false on both, which is V32 (c) (an emission
 or intermediate carrier never crosses the site boundary). **No `product` carrier appears at
 this site**, so the D16 case that the cement works exercises — an internal product with
 `may_export` false and therefore no duty — has no instance here.
@@ -383,7 +387,9 @@ two rows with different `grade_rank`, which is what lets C8 (carrier balance) ba
 independently and C10 order them, with no special case in either. Four bands rather than the
 two of note 17's sketch, because a dairy's 80 °C hot water and its 120 °C evaporator duty must
 land in **different** bands or C10's filter cannot tell them apart and the heat pump becomes
-eligible for both.
+eligible for both. The spray dryer's air sits on the four **drying** bands, which have the same
+edges: a drying band is hot air in contact with the product, a carrier no boiler or heat pump
+makes, so C10's family test keeps them off it (§3.4).
 
 > **The band set is the example's own.** §3.4 declares `grade_rank` and `grade_label` fields
 > but no canonical list of bands, and nothing in the reference data holds one — `T17` (give
@@ -458,9 +464,9 @@ footnote.
 **`grade_out` is the whole mechanism in one column.** `heat_pump_lt_air` and
 `heat_pump_lt_reject` top out at rank 2, which removes them from the 120 °C duty's candidate
 set; `heat_pump_ht` reaches rank 3 and is admitted. The gas boiler and the CHP are rated to
-rank 4 — they raise steam above 150 °C — but only the three dryers are offered for the rank-4
-drying duty, because a boiler or CHP delivers hot water or steam and a spray dryer needs hot
-air: §3.5.1 offers a duty to its own family, or to a family that takes the same medium. C10
+rank 4 — they raise steam above 150 °C — but only the three dryers reach the drying duties,
+because a boiler or CHP delivers hot water or steam and a spray dryer needs hot air: the drying
+duties sit on drying bands, and only a dryer's output is one (§3.4). C10
 states the temperature leg as physics rather than as a technology-to-process mapping, which is
 what lets a new unit be added without editing a mapping table.
 
@@ -506,15 +512,15 @@ what lets a new unit be added without editing a mapping table.
 | `chp_biomass_st` | `reject_flue_solid_liquid` | +0.05500 | `reject` | declared |
 | `chp_biomass_st` | `co2_fuel_fossil` | **+0.00000** | `emission` | **derived** — 1.37500 × 97.22 × (1 − 1) |
 | `chp_biomass_st` | `co2_fuel_biogenic` | **+133.67750** | `emission` | **derived** — 1.37500 × 97.22 × 1 |
-| `dryer_direct_gas` | `heat_150_400` | **+1.00000** | `primary_output` | declared |
+| `dryer_direct_gas` | `drying_150_400` | **+1.00000** | `primary_output` | declared |
 | `dryer_direct_gas` | `natural_gas` | −1.17650 | `fuel_input` | declared *(η 0.85)* |
 | `dryer_direct_gas` | `reject_dryer_exhaust` | **+0.17650** | `reject` | declared: 0.20 of the fuel, capped at the unit's losses |
 | `dryer_direct_gas` | `co2_fuel_fossil` | **+66.00165** | `emission` | **derived** — 1.17650 × 56.1 |
-| `dryer_direct_hydrogen` | `heat_150_400` | +1.00000 | `primary_output` | declared |
+| `dryer_direct_hydrogen` | `drying_150_400` | +1.00000 | `primary_output` | declared |
 | `dryer_direct_hydrogen` | `hydrogen` | −1.08696 | `fuel_input` | declared *(η 0.92)* |
 | `dryer_direct_hydrogen` | `reject_dryer_exhaust` | +0.08696 | `reject` | declared, capped at the unit's losses |
 | `dryer_direct_hydrogen` | `co2_fuel_fossil` | **+0.00000** | `emission` | **derived**: 1.08696 × 0.0 |
-| `dryer_electric` | `heat_150_400` | +1.00000 | `primary_output` | declared |
+| `dryer_electric` | `drying_150_400` | +1.00000 | `primary_output` | declared |
 | `dryer_electric` | `electricity` | −1.05260 | `fuel_input` | declared *(η 0.95)* |
 | `dryer_electric` | `reject_dryer_exhaust` | **+0.05260** | `reject` | declared, capped at the unit's 0.05260 of losses at η 0.95 |
 | `chiller_electric` | `cooling_0_15` | **+1.00000** | `primary_output` | declared |
@@ -732,10 +738,10 @@ process's *useful* energy, so the process's energy is converted through the incu
 |---|---|---|---|---|---|---|
 | `process_hot_water_and_steam` | `LTH` — hot water and CIP, 80 °C | `heat_60_100` | **2** | 0.57446 | 0.085895 gas | **0.075587** |
 | `process_hot_water_and_steam` | `STM` — evaporator, 120 °C | `heat_100_150` | **3** | 0.42554 | 0.100105 gas | **0.055992** |
-| `direct_heating` | `DRY`: spray dryer air, 10.3 to 60 °C | `heat_lt60` | **1** | 0.261993 | 0.024365 gas | **0.020711** |
-| `direct_heating` | `DRY`: spray dryer air, 60 to 100 °C | `heat_60_100` | **2** | 0.210859 | 0.019610 gas | **0.016668** |
-| `direct_heating` | `DRY`: spray dryer air, 100 to 150 °C | `heat_100_150` | **3** | 0.263574 | 0.024512 gas | **0.020836** |
-| `direct_heating` | `DRY`: spray dryer air, 150 to 200 °C | `heat_150_400` | **4** | 0.263574 | 0.024512 gas | **0.020836** |
+| `direct_heating` | `DRY`: spray dryer air, 10.3 to 60 °C | `drying_lt60` | **1** | 0.261993 | 0.024365 gas | **0.020711** |
+| `direct_heating` | `DRY`: spray dryer air, 60 to 100 °C | `drying_60_100` | **2** | 0.210859 | 0.019610 gas | **0.016668** |
+| `direct_heating` | `DRY`: spray dryer air, 100 to 150 °C | `drying_100_150` | **3** | 0.263574 | 0.024512 gas | **0.020836** |
+| `direct_heating` | `DRY`: spray dryer air, 150 to 200 °C | `drying_150_400` | **4** | 0.263574 | 0.024512 gas | **0.020836** |
 | `site_services` | `SPC` — space heating | `heat_60_100` | **2** | 1.00000 | 0.021000 gas | **0.018480** |
 | `refrigeration` | `REF` | `cooling_0_15` | **2** | 1.00000 | 0.021533 elec | **0.064598** |
 | `machinery_motors`, `compressed_air`, `site_services` | `MOT` | `motive_power` | — | 1.00000 | 0.064598 elec | **0.064598** |
@@ -770,7 +776,7 @@ any grade at all, including one far below what the process needs, and the LP wou
 cheapest. That is failure mode 6 of §10.5, it fails silently, and this premise is where it
 would have bitten: a heat pump firing the 150–200 °C top of a spray dryer.
 
-**Seven heat duties at four grades, and `site_services` sits at two vectors.** Its gas is a
+**Seven heat and drying duties at four grades, and `site_services` sits at two vectors.** Its gas is a
 space-heating duty at rank 2 and its electricity is motive power, which is the ordinary shape
 for a process that is really a bundle of site overheads — and it is only expressible because
 §3.3.1 is keyed on `(process, vector)` rather than on the process alone.
@@ -877,14 +883,14 @@ below the duty's grade is never in $U_q$, so the variable is never created — w
 
 | Unit | `grade_out` | `LTH` rank 2 | `STM` rank 3 | `DRY` ranks 1–4 (the four band segments) |
 |---|---|---|---|---|
-| `boiler_lt_gas`, `_hydrogen`, `_biomass` | 4 | **eligible** | **eligible** | **refused** — not offered: `DRY` takes its own family (§3.5.1) |
-| `boiler_lt_lpg` | 3 | **eligible** | **eligible** | **refused**: not offered, `DRY` takes its own family |
+| `boiler_lt_gas`, `_hydrogen`, `_biomass` | 4 | **eligible** | **eligible** | **refused**: it makes heat, not drying air (§3.4) |
+| `boiler_lt_lpg` | 3 | **eligible** | **eligible** | **refused**: it makes heat, not drying air |
 | `boiler_lt_coal` | 3 | **screened** — `max_share` 0.00 at this site | screened | refused |
-| `resistance_heater_lt` | 4 | **eligible** | **eligible** | **refused** — not offered: `DRY` takes its own family (§3.5.1) |
+| `resistance_heater_lt` | 4 | **eligible** | **eligible** | **refused**: it makes heat, not drying air (§3.4) |
 | `heat_pump_lt_air` | **2** | **eligible** | **refused** — 2 < 3 | **refused** |
 | `heat_pump_lt_reject` | **2** | **eligible** | **refused** — 2 < 3 | **refused** |
-| `heat_pump_ht` | 3 | **eligible** | **eligible** | **refused**: not offered, `DRY` takes its own family, and 3 < 4 at the top segment |
-| `chp_gas_turbine` | 4 | **eligible** | **eligible** | **refused** — not offered: `DRY` takes its own family (§3.5.1) |
+| `heat_pump_ht` | 3 | **eligible** | **eligible** | **refused**: it makes heat, not drying air, and 3 < 4 at the top segment besides |
+| `chp_gas_turbine` | 4 | **eligible** | **eligible** | **refused**: it makes heat, not drying air (§3.4) |
 | `chp_hydrogen_ccgt` | 4 | eligible from 2035 | eligible from 2035 | **refused** |
 | `chp_biomass_st` | 4 | **screened out** — `min_duty` 0.25 > 0.07559 | **screened out** | refused |
 | `dryer_direct_gas` | 4 | not eligible — bound to `direct_heating` | not eligible | **eligible** at all four |
@@ -892,7 +898,7 @@ below the duty's grade is never in $U_q$, so the variable is never created — w
 | `dryer_electric` | 4 | not eligible | not eligible | **eligible** at all four |
 | `heat_pump_chiller_condenser` | **2** | **eligible** | **refused** — 2 < 3 | **refused** |
 | `recovery_engine_exhaust` | **2** | **eligible** | **refused** — 2 < 3 | **refused** |
-| `economiser_flue_condensing` | **1** | **refused** — 1 < 2 | **refused** | **refused**: not offered, `DRY` takes its own family |
+| `economiser_flue_condensing` | **1** | **refused** — 1 < 2 | **refused** | **refused**: it makes heat, not drying air |
 
 **Four units compete at the 120 °C duty** — a gas boiler, a CHP, a high-temperature heat pump
 and an electric resistance heater — which is milestone M4's assertion, and it is the first
@@ -900,8 +906,9 @@ time in either model that a duty has a genuine choice of *device* rather than a 
 *fuel*.
 
 **The heat pumps are absent from the drying duties' candidate sets**, and not by a mapping table:
-150 °C output cannot reach the 150–200 °C segment, so `grade_out` 3 < 4 removes them from it at
-load, and below it the family does, since they make hot water and a spray dryer needs hot air.
+they make hot water and a spray dryer needs hot air, so their output is a heat band and the four
+segments sit on drying bands, and C10's family test removes them from all four at load. On the
+top segment the grade would refuse them too, since 150 °C output cannot reach 150–200 °C.
 That is M4's second assertion, and stating it as physics is what lets a new unit be added to the
 library without editing anything. **This premise's library holds no dryer below grade 4**, so
 the same two dryers contest all four segments and every figure from §4 on is what it was with
@@ -910,7 +917,7 @@ segments, which is what moves `mvp-dairy` ([notes/20](../notes/20_reference_data
 item 71).
 
 **The condensing economiser reaches no duty at this premise.** Its heat is below 60 °C, and the
-only rank-1 duty here is the bottom segment of the spray dryer, which takes `DRY` units only.
+only rank-1 duty here is the bottom segment of the spray dryer, which sits on a drying band.
 The one way its heat could be used is through the balance, lifted by `heat_pump_lt_reject`, the
 only unit that draws `heat_lt60`; §8.4 prices that chain and it never pays. The boiler's flue
 heat is therefore disposed of, which is the honest answer for a site with no low-grade duty.
@@ -1212,10 +1219,11 @@ U⁰   = { boiler_lt_gas, chp_gas_turbine, dryer_direct_gas,
          chiller_electric, motor_elec }                                       incumbents
 Ugen = { chp_gas_turbine, chp_hydrogen_ccgt, pv_rooftop }                    generators
 Uarea= { pv_rooftop }             area_per_capacity set; NEITHER CHP is in it, nor the battery
-C    = nineteen carriers of §1.11, five of them gradeable (four heat, one cooling)
+C    = twenty-three carriers of §1.11, nine of them gradeable (four heat, four drying,
+       one cooling)
        and five of them reject classes
 K    = { E-01, G-01 }
-g(c) = 1 … 4 on the heat carriers; 2 on cooling_0_15, in the cooling family
+g(c) = 1 … 4 on the heat and on the drying carriers; 2 on cooling_0_15, in the cooling family
 ```
 
 ### 7.2 Variables (§5.2), all continuous and non-negative
@@ -1226,7 +1234,7 @@ g(c) = 1 … 4 on the heat carriers; 2 on cooling_0_15, in the cooling family
 | $a_{u,t}$ available capacity | as above | |
 | $z_{u,q,t}$ dispatch to a duty | declared over $u \in U_q$ only, per §3.4's eligibility table | **the duty index is what stops one unit being credited twice** |
 | $z^{\circ}_{u,t}$ released to the balance | declared for every unit whose primary carrier balances; on the solved pathway non-zero for `pv_rooftop` alone | no heat is released, because no unit that draws heat from the balance (`heat_pump_ht`, `heat_pump_lt_reject`) is ever built |
-| $h_{c \to c',t}$ cascade | declared only where both carriers are gradeable and $g(c') < g(c)$: **six pairs × 6 periods = 36** | 4→3, 4→2, 4→1, 3→2, 3→1, 2→1, all heat. None in the cooling family, which has one band here, and none across families |
+| $h_{c \to c',t}$ cascade | declared only where both carriers are gradeable, in one family, and $g(c') < g(c)$: **twelve pairs × 6 periods = 72** | 4→3, 4→2, 4→1, 3→2, 3→1, 2→1 in the heat family and the same six in the drying family. None in the cooling family, which has one band here, and none across families |
 | $e_{u,t}$, $r_{u,t}$ | 5 × 6 each | over $U^0$ only |
 | $d_{c,t}$ disposal | one per `may_dispose` carrier per period | used on the four reject carriers that carry heat and on `co2_fuel_fossil`; declared and zero on `co2_fuel_biogenic` |
 | $m_{c,k,t}$, $x_{c,k,t}$ | per carrier per connection per period | $m = x = 0$ where the connection does not carry $c$ |
@@ -1253,9 +1261,9 @@ before the build.
 | **C5** | No building in the start year | one per unit | binds — $n_{u,0} = 0$ |
 | **C6** | Unit stability | deferred (`MF-51`, Could) | — |
 | **C7** | Known changes | none announced at this premise | — |
-| **C8** | **Carrier balance** | 19 carriers × 6 = 114 | always, as equalities |
+| **C8** | **Carrier balance** | 23 carriers × 6 = 138 | always, as equalities |
 | **C9** | Infrastructure availability | hydrogen from 2035; no CO₂ transport | **binds before 2035** |
-| **C10** | **Grade cascade, heat and cooling** | duty side by eligibility (§3.4); carrier side = the 36 $h$ declarations | **binds on the duty side** (§3.4, §8.3); the 36 $h$ carry nothing on the solved pathway |
+| **C10** | **Grade cascade, heat, drying and cooling** | duty side by eligibility (§3.4); carrier side = the 72 $h$ declarations | **binds on the duty side** (§3.4, §8.3); the 72 $h$ carry nothing on the solved pathway |
 | **C11** | Connection capacity | 2 × 6 = 12 | never on the solved pathway (§8.5, §8.6) |
 | **C12** | Siting cap | 6 | **binds** — §8.2 |
 
@@ -1290,7 +1298,7 @@ of $1/\alpha$ = 1/0.85 = **1.17647** for the heat units.
 C5 forbids building at $t_0$, so period 0 is the back-solved baseline running at the prices of
 2025. Every number below is determined, not chosen.
 
-**C8, every carrier node, period 0.** Nineteen nodes close to zero, which is what `V18`
+**C8, every carrier node, period 0.** Twenty-three nodes close to zero, which is what `V18`
 asserts to 1e-6 and `V30` extends to the emission carriers.
 
 | Carrier | Consumed by units | Produced by units | Import $m$ | **Disposal $d$** | Residual |
@@ -1298,9 +1306,10 @@ asserts to 1e-6 and `V30` extends to the emission carriers.
 | `natural_gas` | boiler −0.132346, CHP −0.074655, dryer −0.093000 | — | +0.300001 | — | **0** |
 | `electricity` | chiller −0.021533, motor −0.064598 | **CHP +0.026130** | +0.060000 | — | **0** |
 | `hydrogen`, `lpg`, `coal`, `solid_biomass` | — | — | 0 | — | **0** |
-| `heat_150_400` | — | dryer +0.079050, **all dispatched to the four `DRY` segments** ⇒ $z^{\circ}=0$ | — | — | **0** |
+| `drying_150_400` | — | dryer +0.079050, **all dispatched to the four `DRY` segments** ⇒ $z^{\circ}=0$ | — | — | **0** |
+| `drying_100_150`, `drying_60_100`, `drying_lt60` | — | no unit makes them; their segments are served by the dryer's $z$ | — | — | **0** |
 | `heat_100_150` | — | boiler +0.116465 and CHP +0.033595, **all dispatched** ⇒ $z^{\circ}=0$ | — | — | **0** |
-| `heat_60_100`, `heat_lt60` | — | no unit active | — | — | **0** |
+| `heat_150_400`, `heat_60_100`, `heat_lt60` | — | no unit active | — | — | **0** |
 | **`reject_flue_clean`** | — | boiler **+0.006618** (0.116465 × 0.05682) | — | **−0.006618** | **0** |
 | **`reject_engine_exhaust`** | — | CHP **+0.005226** (0.033595 × 0.15555) | — | **−0.005226** | **0** |
 | **`reject_dryer_exhaust`** | — | dryer **+0.013952** (0.079050 × 0.17650) | — | **−0.013952** | **0** |
@@ -1337,7 +1346,7 @@ Arithmetic: gas −0.132346 − 0.074655 − 0.093000 + 0.300001 = **0.000000**;
   biomass unit is ever built, not because the fuel is carbon-free. Build
   `boiler_lt_biomass` and the node carries 109.23639 kt per PJ of heat it makes (§1.11),
   disposed of and reported at a charge of £0.
-- **The cascade variables are all zero.** All 36 $h_{c \to c',t}$ exist and none carries flow
+- **The cascade variables are all zero.** All 72 $h_{c \to c',t}$ exist and none carries flow
   in the base year, because every unit's output goes straight to a duty. C10 is live and not
   yet doing work.
 
@@ -1616,8 +1625,8 @@ flat-COP heat pump would have taken both, which is exactly the error the archite
 records.
 
 **Why no CHP reaches the spray dryer.** Not the grade: the CHP raises steam at rank 4. It is
-not offered, because §3.5.1 offers a `DRY` duty to `DRY` units only: a CHP delivers steam or
-hot water, and a spray dryer needs hot air. So the drying duties, all four band segments up to
+refused by family: a CHP delivers steam or hot water, a heat band, and a spray dryer needs hot
+air, a drying band (§3.4). So the drying duties, all four band segments up to
 200 °C, are contested only by the direct-fired dryers and an electric one. That is M4's second
 assertion, at a different duty from the one it names.
 
@@ -1807,7 +1816,7 @@ This premise is feasible at every period, so no rung is used. The ladder's order
   roof area, not a statement about the site's physics. Here the area is `measured`, so
   relaxing it would be relaxing a survey.
 - **C10 (grade cascade) next, and relaxing it must be loud.** At this premise it would mean
-  serving the 200 °C spray dryer with 150 °C heat, physically impossible, and the one
+  serving the 200 °C spray dryer with 150 °C heat, or with steam or hot water at all, physically impossible, and the one
   relaxation that changes the answer's meaning rather than its cost. Report it; never silently
   absorb it.
 - **C11 (connection capacity) last of the three**, because relaxing it asserts a network
@@ -1945,8 +1954,8 @@ Tests are the specification's, at §10.3. Scope is `load`, `premise` or `release
 | **V12** | premise | §8.2 — the siting cap holds and its sum runs over `pv_rooftop` alone; **neither CHP is in it** |
 | **V16** | batch | §8.5 — 3.40 MW rebuilt against 3.4 MW metered, **exact** |
 | **V17** | premise | §5.3 — three cohorts age to their own end-of-life years; no abatement unit exists here |
-| **V18** | premise | §8.1 — **nineteen** carrier nodes close to 1e-6, emission carriers included. Every reject node closes through disposal in 2025; from 2030 the condenser and engine-exhaust nodes close through a recovery unit's draw, the condenser node with disposal beside it, and the dryer-exhaust node through disposal alone; `heat_lt60` carries no flow in any period |
-| **V19** | load | **§3.4 — no unit is eligible for a duty above its `grade_out`.** The four rank-2 heat units (both low-grade heat pumps, the condenser heat pump and the exhaust recovery unit) are absent from the `STM` and `DRY` candidate sets; the rank-1 economiser reaches no duty at all; no unit reaches `DRY` except the three dryers |
+| **V18** | premise | §8.1 — **twenty-three** carrier nodes close to 1e-6, emission carriers included. Every reject node closes through disposal in 2025; from 2030 the condenser and engine-exhaust nodes close through a recovery unit's draw, the condenser node with disposal beside it, and the dryer-exhaust node through disposal alone; `heat_lt60` carries no flow in any period |
+| **V19** | load | **§3.4 — no unit is eligible for a duty above its `grade_out`.** The four rank-2 heat units (both low-grade heat pumps, the condenser heat pump and the exhaust recovery unit) are absent from the `STM` and `DRY` candidate sets; the rank-1 economiser reaches no duty at all; no unit reaches `DRY` except the three dryers, the only units whose output is a drying band |
 | **V20** | load | (d) only — `battery_2h` has β set and ψ, χ, ε unset; (a)–(c) and (e) need archetype and hybrid rows this premise has none of, and V20 (a) is **reported as not-run** |
 | **V21** | load | §6.3 — the export price is strictly below the import price at all six periods; §8.6 and the pathway without the reject leg (below) are where it decides the result, by making export at 2050 a loss |
 | **V22** | premise | **all three legs** — §10.1 |

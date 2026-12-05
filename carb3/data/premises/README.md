@@ -227,7 +227,7 @@ process CO₂, no co-firing, no second cohort.
 | `carb3_activity` | `Food Processing Centre` |
 | Cut from | [Food and drink worked example](../../../docs/specs/2026-08-28-carb3-site-energy-system-worked-example-food-drink.md), premise `P-004417` |
 | Processes | Six: the activity's whole default set |
-| Duties | Thirteen rows across seven carriers: `heat_lt60` grade 1 (SPC 0.018480, DRY 0.020711), `heat_60_100` grade 2 (LTH 0.075587, DRY 0.016668), `heat_100_150` grade 3 (STM 0.055992, DRY 0.020836), `heat_150_400` grade 4 (DRY 0.020836), `cooling_0_15` grade 2 (REF 0.064598 and 0.000934), `motive_power` (MOT 0.048566 over three processes), `electric_service` (OTH 0.013054). The dryer is four band segments (note 20 item 71) and `site_services` four duties (note 20 items 72 and 73) |
+| Duties | Thirteen rows across ten carriers: `heat_lt60` grade 1 (SPC 0.018480), `heat_60_100` grade 2 (LTH 0.075587), `heat_100_150` grade 3 (STM 0.055992), the four drying bands for the spray dryer (DRY: `drying_lt60` grade 1 0.020711, `drying_60_100` grade 2 0.016668, `drying_100_150` grade 3 0.020836, `drying_150_400` grade 4 0.020836), `cooling_0_15` grade 2 (REF 0.064598 and 0.000934), `motive_power` (MOT 0.048566 over three processes), `electric_service` (OTH 0.013054). The dryer is four band segments (note 20 item 71) and `site_services` four duties (note 20 items 72 and 73) |
 | Incumbents | Ten rows over six processes: `chp_gas_turbine` + `boiler_lt_gas`, `dryer_direct_gas`, `chiller_electric` ×2, `motor_elec` ×3, `boiler_spc_gas`, `generic_process_elec` |
 | Base-year energy | `natural_gas` 0.300000, `electricity` 0.060000 PJ/yr; three explicit `not_consumed` zeros |
 

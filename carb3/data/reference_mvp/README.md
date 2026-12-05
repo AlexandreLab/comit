@@ -43,11 +43,11 @@ premises (`mvp-minimal`, `mvp-dairy`, `mvp-cement`) sit at activities
 
 | Table | Source rows | Subset rows |
 |---|---|---|
-| `carrier` | 53 | 35 |
-| `unit` | 148 | 67 |
-| `unit_input_output` | 477 | 200 |
+| `carrier` | 57 | 38 |
+| `unit` | 148 | 66 |
+| `unit_input_output` | 477 | 198 |
 | `unit_abatement_host` | 37 | 20 |
-| `unit_eligibility` | 3773 | 124 |
+| `unit_eligibility` | 3676 | 116 |
 | `scenario_parameters` | 162 | 141 |
 | `activity_process_duty_profile` | 538 | 24 |
 | `activity_process_register` | 375 | 15 |

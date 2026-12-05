@@ -1103,20 +1103,21 @@ def _serves(
     primary_outputs: set[str],
     duty: Duty,
     families: Mapping[str, str | None],
-    *,
-    drying: bool = False,
 ) -> bool:
     """Whether one unit can serve one duty: C10 (the grade cascade) for a graded duty, the
-    carrier otherwise, and for a drying duty the medium as well.
+    carrier otherwise.
 
     **C10 reads its direction from the duty carrier's ``grade_family``, and never crosses
     families** (§5.5). A graded duty is served only by a unit whose primary output lies in
     the same family, and then:
 
-    * **heat** — ``grade_out`` at or *above* the duty's ``grade_rank``: a grade-3 boiler
+    * **heat**: ``grade_out`` at or *above* the duty's ``grade_rank``: a grade-3 boiler
       serves a grade-2 duty by cascading down, and a grade-2 heat pump is refused a grade-3
       one, because nothing raises heat to a grade the plant cannot make;
-    * **cooling** — ``grade_out`` at or *below* it, since rank 1 is the coldest band: a
+    * **drying**: the same way as heat, since a drying band is hot air at the heat band's
+      temperatures: a grade-4 gas dryer serves every segment of a spray dryer, and the
+      grade-2 heat-pump dryer only the two below 100 °C;
+    * **cooling**: ``grade_out`` at or *below* it, since rank 1 is the coldest band: a
       sub-zero plant serves a chilled-water duty, and a chilled-water chiller is refused a
       freezer store.
 
@@ -1127,19 +1128,13 @@ def _serves(
     A non-gradeable duty — ``motive_power``, ``electric_service`` — has no cascade, so the
     test is the plain one: the unit's primary output is the duty's own carrier.
 
-    **A drying duty is served by a ``DRY`` unit only** (§3.5.1). ``drying`` says the duty is
-    a ``DRY`` row. A dryer heats air in contact with the product, and a boiler, a hot-water
-    heat pump or a furnace delivers its heat in another medium, which C10 cannot see because
-    a carrier is a band. ``unit_eligibility`` is keyed by process, so options rows offering
-    such a unit at a drying process reach the duty unless this refuses them: before it,
-    ``resistance_heater_lt`` (an ``LTH`` unit) took the dairy's spray dryer in 2045, and
-    once §3.4's band segments put part of the duty below 150 °C, ``heat_pump_ht`` and the
-    biomethane boiler reached it too. The test comes before the eligibility columns, so a
-    unit refused here is not reported as a ``max_share`` or ``min_duty`` drop: it was never
-    a candidate, as a unit below the duty's grade is not.
+    **The family test is what keeps a boiler off a spray dryer** (§3.4). A drying duty sits
+    on a ``drying`` band and only a dryer's primary output is one, so a hot-water heat pump,
+    a boiler or a furnace offered at a drying process by an options row is refused here,
+    before the eligibility columns, and is not reported as a ``max_share`` or ``min_duty``
+    drop. The data carries the medium, so no test on ``duty_family`` is needed; load checks
+    that a ``DRY`` duty and a ``DRY`` unit sit on a drying carrier and nothing else does.
     """
-    if drying and unit.get("duty_family") != "DRY":
-        return False
     if duty.grade_rank is None:
         return duty.carrier_id in primary_outputs
     family = families.get(duty.carrier_id)
@@ -1151,22 +1146,6 @@ def _serves(
     if family == "cooling":
         return int(grade_out) <= duty.grade_rank
     return int(grade_out) >= duty.grade_rank
-
-
-def _is_drying_duty(reference: ReferenceTables, carb3_activity: str, duty: Duty) -> bool:
-    """Whether the duty is a ``DRY`` row of the duty profile.
-
-    :class:`Duty` carries no family, and its fields are a frozen contract, so the family is
-    read back from the profile rows of the duty's activity, process and carrier. DutyKey
-    already makes that triple name one row within a process set.
-    """
-    profile = reference.activity_process_duty_profile
-    rows = profile[
-        (profile["carb3_activity"] == carb3_activity)
-        & (profile["process_id"] == duty.process_id)
-        & (profile["carrier_id"] == duty.carrier_id)
-    ]
-    return bool((rows["duty_family"] == "DRY").any())
 
 
 def eligible_units(
@@ -1204,8 +1183,9 @@ def _eligible_with_drops(
     Joins ``unit_eligibility`` to ``activity_process_duty_profile`` for the duty and to
     ``unit.grade_out`` for the grade, admits a unit whose primary output is in the duty
     carrier's ``grade_family`` and whose ``grade_out`` reaches the duty's ``grade_rank`` in
-    that family's direction — at or above it for heat, at or below it for cooling — and applies the documented rule for the 142 activity-level rows
-    whose ``process_id`` is blank.
+    that family's direction (at or above it for heat and drying, at or below it for
+    cooling), and applies the documented rule for the 142 activity-level rows whose
+    ``process_id`` is blank.
 
     ``carb3_activity`` is keyword-only and required: ``unit_eligibility`` is keyed
     ``(unit_id, carb3_activity, process_id)`` and :class:`Duty` carries no activity, so
@@ -1240,7 +1220,6 @@ def _eligible_with_drops(
         primary_by_unit.setdefault(str(unit_id), set()).add(str(carrier_id))
 
     families = _grade_families(reference)
-    drying = _is_drying_duty(reference, carb3_activity, duty)
     ceiling = max(duty.quantity.values()) if duty.quantity else 0.0
     eligible: set[str] = set()
     refused: list[EligibilityDrop] = []
@@ -1248,10 +1227,7 @@ def _eligible_with_drops(
         unit_id = str(row["unit_id"])
         if unit_id not in admitted or unit_id not in units.index:
             continue
-        if not _serves(
-            units.loc[unit_id], primary_by_unit.get(unit_id, set()), duty, families,
-            drying=drying,
-        ):
+        if not _serves(units.loc[unit_id], primary_by_unit.get(unit_id, set()), duty, families):
             continue
         max_share = row["max_share"]
         if not pd.isna(max_share) and float(max_share) <= 0.0:
@@ -1542,24 +1518,17 @@ def released_supply(reference: ReferenceTables, sets: ModelSets) -> dict[str, fr
     unit never feeds itself, and a carrier nobody else draws gets no column, so a premise
     with no such chain builds exactly the model it did before.
 
-    **A dryer's heat is never released** (§5.2). A ``DRY`` unit heats air in contact with
-    the product, so its output reaches a drying duty through z and nothing else: a carrier
-    is a band and carries no medium, and without this a gas dryer's hot air would be offered
-    to the steam coil of ``dryer_steam``, and a heat-pump dryer's to ``heat_pump_ht``'s
-    water circuit. Both routes appeared at ``mvp-dairy`` once §3.4's rule that a stream
-    heated once through is split at the band edges made ``dryer_steam`` eligible there. It
-    is the medium argument ``rebuild_eligibility_join.py`` keeps the duty family for.
+    **A dryer's hot air is never released, and no rule here says so** (§3.4). A dryer's
+    primary output is a ``drying`` carrier, and no unit draws one (load refuses a unit that
+    does), so it has no drawer and gets no column. Its output reaches a drying duty through
+    z and nothing else: a gas dryer's hot air cannot feed the steam coil of ``dryer_steam``,
+    which draws ``heat_150_400``, nor a heat-pump dryer's feed ``heat_pump_ht``'s water
+    circuit, which draws ``heat_60_100``.
 
     A pure function of the model units, so :func:`carb3.build.screen_premise` recomputes it
     after dropping units and :func:`carb3.build.build_model` can refuse sets that are stale.
     """
     present = model_units(sets)
-    units = reference.unit
-    dryers = (
-        {str(u) for u in units.loc[units["duty_family"] == "DRY", "unit_id"]} & present
-        if "duty_family" in units.columns
-        else set()  # a hand-built unit table in a test may carry no family
-    )
     io = reference.unit_input_output
     makers: dict[str, set[str]] = {}
     drawers: dict[str, set[str]] = {}
@@ -1568,8 +1537,6 @@ def released_supply(reference: ReferenceTables, sets: ModelSets) -> dict[str, fr
         if unit_id not in present:
             continue
         if role == "primary_output":
-            if unit_id in dryers:
-                continue  # hot air on the product: dispatched to its duty, never released
             makers.setdefault(carrier_id, set()).add(unit_id)
         elif role in INPUT_ROLES:
             drawers.setdefault(carrier_id, set()).add(unit_id)

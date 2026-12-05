@@ -9,10 +9,12 @@ names the report holding the full argument.
 
 **Everything here is open unless the item says otherwise.** Items 1 and 36 were settled on
 2026-09-15, items 2, 3, 4, 43 and 46 on 2026-09-16, items 5 and 16 on 2026-09-17, items
-51, 53 and 56 on 2026-09-20, item 61 on 2026-09-24, item 24 on 2026-09-25, items 25, 65 and 66 and the unit half of item 27 on 2026-09-25, items 37, 62, 63 and 64 on 2026-09-26, when Alexandre decided them on PR #64, item 58 on 2026-10-01, items 69 and 70 on 2026-10-02, item 71 the same day, when Alexandre decided it on PR #81, items 72 and 73 the same day again, and item 74 the same day, when Alexandre decided note 23 and its phase 1 was built, and item 75 the same day again, when he chose the technical recoverable share, and item 77 on 2026-10-16 – **thirty of the seventy-eight, with item 27 half settled**: its unit question is answered, its band-placement rule is not (`TODOS.md`).
+51, 53 and 56 on 2026-09-20, item 61 on 2026-09-24, item 24 on 2026-09-25, items 25, 65 and 66 and the unit half of item 27 on 2026-09-25, items 37, 62, 63 and 64 on 2026-09-26, when Alexandre decided them on PR #64, item 58 on 2026-10-01, items 69 and 70 on 2026-10-02, item 71 the same day, when Alexandre decided it on PR #81, items 72 and 73 the same day again, and item 74 the same day, when Alexandre decided note 23 and its phase 1 was built, and item 75 the same day again, when he chose the technical recoverable share, and item 77 on 2026-10-16 – **thirty of the seventy-nine, with item 27 half settled**: its unit question is answered, its band-placement rule is not (`TODOS.md`).
 Item 60 is **partly settled**: its specification side is done, and its data side is planned
 in [note 22](22_duty_family_gap_plan.md). Item 78 is partly settled too, on 2026-12-04: the
-definition and one process are done, and three parts are open. Each carries the decision inline, with the work
+definition and one process are done, and three parts are open. Item 79 is partly settled, on
+2026-12-05: drying has its own carriers and 97 eligibility rows are gone, and three parts are
+open. Each carries the decision inline, with the work
 items 1 and 36 leave behind in items 1a and 1b, and the work item 4 leaves behind in items 44
 and 45. The rest are undecided.
 
@@ -1101,6 +1103,9 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     least six dryers, so none becomes unservable. A `DRY` unit's heat is also never released
     through $z^{\circ}$ (§5.2), the same medium argument the other way round: the segments made
     `dryer_steam` eligible, and a gas dryer's hot air could otherwise have fed its steam coil.
+    **Restated 2026-12-05 (item 79):** drying now has carriers of its own, so both rules
+    follow from the data, through C10's (the grade cascade's) family test and a drying band
+    having no drawer, and the two rules in code are deleted.
 
     **Row split: one**, `Food Processing Centre`/`direct_heating`; the duty profile goes from
     427 to 430 rows. **Rows not split, the other ten rank-3 and rank-4 `DRY` rows**, each for
@@ -1449,3 +1454,90 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
        energy, which misallocates whenever the units differ in efficiency, as the dairy's CHP
        (2.22220) and boiler (1.13636) do. It should split in proportion to the useful energy
        each unit delivers, converted to fuel through its coefficients.
+
+79. **A drying duty sat on the heat bands, so what carries the heat was a rule in code, and 97
+    eligibility rows offered a unit across that line.** A carrier is a temperature band and
+    says nothing about the medium. A spray dryer needs hot air on the product, and a boiler or
+    a hot-water heat pump cannot give it, so two rules in `carb3` papered over the gap: a
+    drying duty took dryers only (§3.5.1), and a dryer's heat was never released into C8
+    (carrier balance) (§5.2). `unit_eligibility` is keyed by process, so options rows still
+    offered a hot-water unit at a drying process, and a dryer at a process with no drying
+    duty, where 11 of them reached hot water, process heat or steam by grade. *Raised by
+    Alexandre, 2026-12-04, asking what `duty_family` is for; the plan is
+    note 25, in PR #105.*
+
+    **Settled 2026-12-05, decided by Alexandre on 2026-12-04 (note 25 section 4) and, for the
+    `dryer_steam` rows, on 2026-12-05.** Drying is a grade family of its own: four carriers,
+    `drying_lt60`, `drying_60_100`, `drying_100_150` and `drying_150_400`, with the first four
+    heat bands' edges. The 20 `DRY` duty rows and the 8 dryers' `primary_output` rows moved to
+    the drying band of the same rank, and `grade_out` kept its value. C10's (the grade
+    cascade's) family test now does the first rule's work and a drying band having no drawer
+    does the second's, so both rules are deleted from the spec and the code. V34 (duties are
+    services at a grade) gained legs (e) to (h), blocking in `make data-check`: a duty is
+    `DRY` if and only if its carrier is a drying band, a unit is `DRY` if and only if its
+    primary output is one, no input row names one, and each drying band's label is the heat
+    band's of the same rank. `carb3` refuses legs (e) to (g) at load. The three objectives did
+    not move: `mvp-minimal` £37.7867m, `mvp-dairy` £139.9592m, `mvp-cement` £3,640.0994m.
+
+    **97 eligibility rows deleted** (3,773 to 3,676), all `bref` or `proxy`, none
+    activity-level. The source options stay in `process_decarbonisation_options.csv`.
+
+    - *58 rows offered a unit that is not a dryer at a process whose only duty is drying*, which
+      the first rule refused: `resistance_heater_lt` 11, `furnace_ht_elec` 9,
+      `boiler_lt_biomethane` 7, `chp_biomethane_ccgt` 7, `furnace_ht_hydrogen` 7,
+      `heat_pump_lt_reject` 5, `heat_pump_ht` 4, `heat_pump_lt_air` 3, `boiler_lt_biomass` 2,
+      `boiler_spc_biomass` 2, `generic_process_elec` 1.
+    - *30 rows offered a dryer at a process with no drying duty*: `dryer_direct_hydrogen` 23 and
+      `dryer_electric` 7. The 23 hydrogen dryers at kilns and furnaces read as a hydrogen
+      fuel-switch option joined to the wrong unit. **11 of the 30 were live**, letting a dryer
+      serve a duty that is not drying: `dryer_direct_hydrogen` at Abattoir `scalding_singeing`
+      (`LTH`), `process_heating` (`PHEAT`) at Factory and at Industrial NEC, and Oil refinery
+      `crude_vacuum_distillation`, `hydrotreating` and `hydrocracking` (`PHEAT`);
+      `dryer_electric` at Aircraft works and Works `surface_treatment` (`LTH`) and Shipbuilding
+      `painting_coating` (`SPC`); and both at Paper Mill `paper_machine_drying` (`STM`).
+    - *9 rows offered `dryer_steam`*, at Food Processing Centre `direct_heating`, Brickworks
+      `drying`, Cement Tile Works `coating_finishing`, both Maltings `kilning_heat`, Mill
+      `process_heating_drying`, Mineral Production - Brine `drying_grading`, Pottery `drying` and
+      Tannery `leather_drying`. They are `proxy` rows, and `rebuild_eligibility_join.py` now
+      withholds them: `dryer_steam` draws `heat_150_400`, and no drying activity has an eligible
+      unit that makes it. Before the change the direct dryers' hot air, then on
+      `heat_150_400`, was counted as that source, which is the confusion the change removes.
+      `dryer_steam` stays in the unit library and is offered nowhere until a steam source is
+      eligible at a drying activity. At `mvp-dairy` it was already dropped by the premise
+      screen for the same reason, which is why the dairy's objective did not move.
+
+    **What the comparison showed.** U_q was computed for all 538 duty-profile rows before and
+    after, with every unit admitted and no premise screen (a one-off script, not a test). The
+    only differences are removals: the 11 above, and `dryer_steam` from 11 drying duties at
+    the 9 processes (Food Processing Centre's three segments below 150 °C and one at each of
+    the other eight). Nothing was added.
+
+    **A known gap, not fixed here.** `rebuild_eligibility_join.py` writes CRLF line endings
+    and its own row order, so even on unchanged inputs its output is not byte-identical to the
+    committed file, which is LF; on `fork/main` three Food Processing Centre
+    `process_hot_water_and_steam` rows come out in a different order. Compare the rebuilt row
+    *set* with the file's, as this change did, until the script writes the file's own form.
+
+    **Open, three parts.**
+
+    a. *Indirect drying.* A coil that turns hot water or steam into drying air would let a
+       boiler, a CHP or a heat pump reach a drying duty at a stated cost and efficiency.
+       `dryer_steam` is the only one, at 150–400 °C; none exists below 150 °C, for want of a
+       sourced capex and efficiency per band. Until one does, the 58 options above have no
+       route to a drying duty.
+    b. *The source test.* The join, and `carb3`'s premise screen, offer a unit that draws an
+       intermediate carrier only where an eligible unit makes that exact carrier. A boiler
+       whose `grade_out` reaches band 4 but whose output row is `heat_100_150` does not count
+       as a source of `heat_150_400`. Whether either test should accept any heat unit whose
+       grade reaches the band is a design question; answering yes would bring `dryer_steam`
+       back wherever such a unit is offered.
+    c. *A default unit that cannot serve its duty.* `activity_default_unit.csv` gives
+       Shipbuilding/ repair, boatyard `painting_coating`'s `SPC` (space heat) duty
+       `dryer_direct_gas` as its base-year plant, by the builder's family fallback, which
+       accepted a dryer while its output sat on a heat band. `make data-report` now lists it
+       among the defaults that cannot serve their duty (5, was 4). `boiler_spc_gas` is the
+       obvious replacement; `carb3` does not read the table, so nothing moves meanwhile. The
+       new advisory count of eligibility rows whose unit serves no duty at its process reports
+       0 across the drying line and 75 others, mostly heat pumps offered at refrigeration or
+       motor-only processes, which may still release recovered heat to another process; those
+       are outside this item.

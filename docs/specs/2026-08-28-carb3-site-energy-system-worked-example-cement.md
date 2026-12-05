@@ -359,7 +359,7 @@ factor (§6.3) and its `biogenic_fraction`:
 `V2` (round-trip against `capacity_to_activity_factor`, with its energy-closure leg) holds on
 every row: no unit puts out more energy than it takes in, and none is flagged `draws_ambient`.
 
-**`unit_eligibility` (§3.5.1), the `Cement Works` rows.** 34 rows over 29 units. The ones that
+**`unit_eligibility` (§3.5.1), the `Cement Works` rows.** 33 rows over 28 units. The ones that
 reach the kiln and the grinding duty:
 
 | `unit_id` | `process_id` | `min_duty` | `max_share` | `earliest_year` |
@@ -379,8 +379,7 @@ reach the kiln and the grinding duty:
 | `grinder_mixer_clinker_sub_elec` | `cement_grinding` | | **0.60** | |
 | `cement_lowcarbon_elec` | `cement_grinding` | | 0.35 | 2035 |
 
-The remaining 20 rows are `furnace_ht_elec`, `furnace_ht_hydrogen` and
-`dryer_direct_hydrogen` on the kiln; `motor_elec` on six processes; six other units on
+The remaining 19 rows are `furnace_ht_elec` and `furnace_ht_hydrogen` on the kiln; `motor_elec` on six processes; six other units on
 `site_services`; two mobile-plant units on `quarry_mobile_plant`; and `battery_2h`,
 `pv_rooftop` and `pv_ground_mount` at activity level.
 
@@ -519,8 +518,8 @@ as the kilns' reject.
 ### 3.3 The candidate unit set, the screen, and the lineage
 
 **Check 1 of §5.7, the admission screen, runs first.** Of `unit.csv`'s 148 units it admits 67
-and drops 81 (the run prints each finding). Of the 29 units eligible at `Cement Works` it drops
-12:
+and drops 81 (the run prints each finding). Of the 28 units eligible at `Cement Works` it drops
+11:
 
 | Unit | Dropped because |
 |---|---|
@@ -529,7 +528,7 @@ and drops 81 (the run prints each finding). Of the 29 units eligible at `Cement 
 | `kiln_calcium_looping_coal` | consumes `solid_biomass` and `waste_derived_fuel`, never priced |
 | `ccs_amine_mdea`, `ccs_amine_coal_chp`, `ccs_oxyfuel`, `ccs_oxyfuel_partial` | no `unit_input_output` rows, and a declared fuel with no `fuel_input` row |
 | `cement_lowcarbon_elec` | consumes `heavy_fuel_oil`, `organic_waste` and `waste_derived_fuel` |
-| `dryer_direct_hydrogen`, `furnace_ht_hydrogen` | consume `hydrogen`, never priced |
+| `furnace_ht_hydrogen` | consumes `hydrogen`, never priced |
 | `battery_2h` | no `unit_input_output` rows |
 
 An unpriced fuel is read by a cost minimiser as free energy, so the screen is what stops the

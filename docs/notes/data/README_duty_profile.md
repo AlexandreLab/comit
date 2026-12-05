@@ -54,7 +54,7 @@ by §3.4's table.
 | `HTH` | High-temperature heat: kilns, furnaces | `heat_gt1000` 18, `heat_400_1000` 9 | 27 |
 | `LTH` | Low-temperature heat: hot water, washing, cleaning in place | `heat_60_100` 21, `heat_100_150` 2, `heat_lt60` 1 | 24 |
 | `STM` | Steam | `heat_100_150` 19, `heat_150_400` 3 | 22 |
-| `DRY` | Drying | `heat_150_400` 9, `heat_60_100` 6, `heat_100_150` 4, `heat_lt60` 1 | 20 |
+| `DRY` | Drying: hot air in contact with the product | `drying_150_400` 9, `drying_60_100` 6, `drying_100_150` 4, `drying_lt60` 1 | 20 |
 | `PHEAT` | Process heating. §3.4 does not yet name its carrier; the data treats it as a heat family (note 20) | `heat_150_400` 8, `heat_400_1000` 4, `heat_100_150` 2 | 14 |
 | `NEUOTH` | Non-energy use: fuel used as feedstock. Presents no duty | none, and none allowed | 0 |
 | `HRS` | Hot rolling, a chemistry node keyed per process. Presents no duty | none, and none allowed | 0 |
@@ -62,8 +62,9 @@ by §3.4's table.
 `EN` (hydrogen production) is **not** a duty family. It labels units only, in `unit.csv`.
 
 The heat bands are `heat_lt60` (1, below 60 °C), `heat_60_100` (2), `heat_100_150` (3),
-`heat_150_400` (4), `heat_400_1000` (5) and `heat_gt1000` (6, above 1000 °C); the cooling bands
-are `cooling_lt0` (1), `cooling_0_15` (2) and `cooling_gt15` (3).
+`heat_150_400` (4), `heat_400_1000` (5) and `heat_gt1000` (6, above 1000 °C); the drying bands
+`drying_lt60` (1) to `drying_150_400` (4) have the first four heat bands' edges; the cooling
+bands are `cooling_lt0` (1), `cooling_0_15` (2) and `cooling_gt15` (3).
 [README_spec_tables.md](README_spec_tables.md) explains where the lines fall.
 
 ## Rules the data must follow
@@ -82,6 +83,10 @@ are `cooling_lt0` (1), `cooling_0_15` (2) and `cooling_gt15` (3).
   steel; the choice between them is a unit choice. Filing the electric variant under `MOT`
   because it runs on electricity leaves the heat duty undersized and the motive duty
   overstated, and nothing fails.
+- **A drying duty sits on a drying band, and nothing else does** (§3.4; V34, duties are
+  services at a grade, legs e to h). A dryer delivers hot air on the product and a boiler or
+  heat pump delivers water or steam, which a heat band cannot tell apart, so drying has its own
+  carriers. A `DRY` row on a heat band fails `make data-check` and is refused at load.
 - **A once-through stream is split at the band edges it crosses.** The dairy spray dryer heats
   outside air from 10.3 °C to 200 °C, so it is four rows, one per band, each sharing the duty
   in proportion to its temperature rise (§3.4).
@@ -121,10 +126,10 @@ row classifies its heat need; under D16 it yields no duty (see below).
 |---|---|---|---|---|
 | `process_hot_water_and_steam` | `LTH` | `heat_60_100` | 2 | 0.57446 |
 | `process_hot_water_and_steam` | `STM` | `heat_100_150` | 3 | 0.42554 |
-| `direct_heating` | `DRY` | `heat_lt60` | 1 | 0.261993 |
-| `direct_heating` | `DRY` | `heat_60_100` | 2 | 0.210859 |
-| `direct_heating` | `DRY` | `heat_100_150` | 3 | 0.263574 |
-| `direct_heating` | `DRY` | `heat_150_400` | 4 | 0.263574 |
+| `direct_heating` | `DRY` | `drying_lt60` | 1 | 0.261993 |
+| `direct_heating` | `DRY` | `drying_60_100` | 2 | 0.210859 |
+| `direct_heating` | `DRY` | `drying_100_150` | 3 | 0.263574 |
+| `direct_heating` | `DRY` | `drying_150_400` | 4 | 0.263574 |
 | `refrigeration` | `REF` | `cooling_0_15` | 2 | 1.00000 |
 | `site_services` | `SPC` | `heat_lt60` | 1 | 0.54900 |
 
@@ -159,17 +164,17 @@ activities). Three places use it, all in `carb3/src/carb3/sets.py`:
    its duty from the premise's `premise_throughput` row, which is the mass duty under D5
    (mass-denominated activities). A process with a blank `known_activity` yields no duty and
    is named on the run report's *no duty derived* line.
-3. **Choosing units** (`eligible_units`, `_is_drying_duty`). `unit_eligibility.csv` is keyed by
-   process, with no carrier or grade, so the duty's carrier and grade from this table are what
-   C10 (the grade cascade) tests each unit's `grade_out` against. The `DRY` family is also
-   read back from here, because a drying duty may be served only by a `DRY` unit (§3.5.1):
-   without that, any heat unit at the right grade would qualify.
+3. **Choosing units** (`eligible_units`). `unit_eligibility.csv` is keyed by process, with no
+   carrier or grade, so the duty's carrier and grade from this table are what C10 (the grade
+   cascade) tests each unit's primary output and `grade_out` against. A drying duty's carrier
+   is a drying band, so only a dryer can serve it: the family test refuses any heat unit,
+   whatever its grade.
 
 ### Outside the model
 
 | Reader | What it does with the table |
 |---|---|
-| `docs/notes/examples/validate_carb3_data.py` (`make data-check`) | Blocking: keys resolve to the register, shares sum to 1 per process, every register key is covered, grades agree with the carrier, no `NEUOTH`, `HRS` or `EN` row, each family on its own carrier, no duty on a fuel. Advisory: duty rows no eligible unit can serve (2 of 538 today, both `HTH` at grade 6) |
+| `docs/notes/examples/validate_carb3_data.py` (`make data-check`) | Blocking: keys resolve to the register, shares sum to 1 per process, every register key is covered, grades agree with the carrier, no `NEUOTH`, `HRS` or `EN` row, each family on its own carrier, `DRY` if and only if on a drying band, no duty on a fuel. Advisory: duty rows no eligible unit can serve (2 of 538 today, both `HTH` at grade 6) |
 | `build/rebuild_eligibility_join.py` | Rebuilds the family rows of `unit_eligibility.csv` from this table, the units and the carriers |
 | `build/build_default_unit.py` | Builds `activity_default_unit.csv`, which is keyed on `duty_family` and points back here |
 | `carb3/data/build_reference_mvp.py` | Copies the two MVP activities' 24 rows into `carb3/data/reference_mvp/` |
