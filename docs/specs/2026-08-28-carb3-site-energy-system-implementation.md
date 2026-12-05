@@ -1,7 +1,7 @@
 # CaRB3 Site Energy System — Implementation Specification
 
-**Status:** Draft — §1, §2, §3, §4, §5, §7, §9 and §10 written. §6, §8 and §11–§13 are not yet written
-**Date:** 2026-09-07
+**Status:** Draft — §1, §2, §3, §4, §5, §7, §9, §10 and §13 written (§4's pseudocode and §9.1 are still outstanding). §6, §8, §11 and §12 are not yet written; §8 points to `carb3/README.md` for the slice's output tables
+**Date:** 2026-12-05
 **Scope:** Great Britain (England, Wales, Scotland) · CaRB3 **Factory class** only (55 activities)
 **Companion documents:** [overview and decisions](2026-08-28-carb3-site-energy-system-overview.md) ·
 [architecture](2026-08-28-carb3-site-energy-system-architecture.md) ·
@@ -82,6 +82,10 @@ Label families in this document, and where each is defined:
 | `D1`–`D16` | Design decisions | §1.6 |
 | `PD1`–`PD2` | Programme decisions | the [overview](2026-08-28-carb3-site-energy-system-overview.md) |
 
+The validation-test range has gaps: the numbers 3, 7, 8, 9, 13, 14 and 15 are not used in this
+specification (the COMIT-parity baseline specification defines tests under them), so §10.3's
+table is the list of what exists.
+
 ### 1.5 Glossary
 
 | Term | Meaning |
@@ -117,7 +121,7 @@ and each is cited by label wherever it constrains a choice.
 | **D10** | Tiered site intelligence — known site detail replaces activity defaults outright | Real sites modelled as themselves wherever evidence exists; the model improves as intelligence accumulates, without redesign | Mixed-evidence results; every output row must carry its evidence tier or the quality is invisible |
 | **D11** | Existing plant has an age — it retires when its life ends, and early replacement pays the residual value | Replacement timing becomes an economic result instead of an artefact; near-new plant stops being scrapped for free | A vintage assumption for every premise with no age data, and one more parameter (ξ, §5.3) to defend |
 | **D12** | Measured inputs are a time series; exactly one year is the **base year**, and only that year is read | History becomes available for reconciliation, trend evidence and audit without touching the annual LP or A4's back-solve | A base year must be named per premise, a substitution ladder is needed for carriers metered off it, and every history row is data nobody reads today |
-| **D13** | **One primary carrier per unit.** A unit's fuel is part of its identity: `boiler_gas` and `boiler_hydrogen` are two units, not one unit with two bindings | Capex, lifetime, efficiency, availability year and minimum scale become per-fuel attributes, which they physically are; `unit_eligibility` can cap one fuel without capping another; §10.2's carrier-equivalent configuration stops being a special setup and becomes how the library always works | The library roughly doubles, from ~40 units to ~98 before hybrids. The collapse across *sectors* — one boiler for a dairy and a paper mill — is untouched, and it is the larger saving |
+| **D13** | **One primary carrier per unit.** A unit's fuel is part of its identity: `boiler_lt_gas` and `boiler_lt_hydrogen` are two units, not one unit with two bindings | Capex, lifetime, efficiency, availability year and minimum scale become per-fuel attributes, which they physically are; `unit_eligibility` can cap one fuel without capping another; §10.2's carrier-equivalent configuration stops being a special setup and becomes how the library always works | The library roughly doubles, from ~40 units to ~98 before hybrids. The collapse across *sectors* — one boiler for a dairy and a paper mill — is untouched, and it is the larger saving |
 | **D15** | **Every emission is a carrier.** Combustion CO₂ joins process CO₂ on the balance, so emissions are produced by units, consumed by capture, and vented through disposal | Capture needs no special case — a train simply consumes a carrier; the carbon price attaches to what is actually vented; biomass zero-rating and net-negative capture fall out of the carrier set instead of an accounting rule; §7 becomes a readout of the balance rather than a parallel calculation | Three more balance nodes per period, and fuel CO₂ coefficients must be **derived** at build time from the scenario's factors rather than declared, because a factor may vary by period |
 | **D16** | **An internal product is a carrier, not a duty, and the site boundary is a property of the carrier.** `carrier` gains required `may_import` and `may_export` flags (§3.4); a `product` a site makes and consumes itself carries both false, presents no `process_duty` row (§3.9), and reaches its consumer through C8 by way of $z^{\circ}$ | The double-count between C1 (duty satisfaction) and C8 (carrier balance) on a product a downstream unit draws disappears — the two constraints stop competing for the same tonne. The boundary becomes data rather than convention, so a site's Sankey is derivable from §8's solved rows: imports on the left, carrier nodes in the middle, and on the right the four ways a stream ends — a duty delivered, an export, a disposal $d_{c,t}$, or a loss inside a unit | Two more required fields on every `carrier` row, and a process may now exist with units, vintage and a `premise_process_detail` row but no duty, so anything that counted duties as a proxy for processes has to stop |
 | **D14** | **Emissions attach once, at the fuel. Any per-carrier figure is a reporting allocation that sums back to it** | A CHP's electricity can carry a defensible intensity without the same molecules being charged twice; the grid factor applies to imports only, so self-generation stops being counted as if it came off the grid | An allocation convention must be chosen and defended (§7.7), and two numbers now exist for one emission — accounted and allocated — which must never be added together |
@@ -209,11 +213,28 @@ per-premise intelligence, and two carry defaults and the offline archetype layer
 | | Supplied by | Entities |
 |---|---|---|
 | §3.1–§3.1.3 | the CaRB3 stock model | `premise_record`, `premise_energy`, `premise_throughput`, `premise_connection` |
-| §3.2–§3.6 | the modelling team | `activity_process_register`, `activity_process_duty_profile`, `activity_process_energy_share`, `carrier`, `unit`, `unit_abatement_host`, `unit_input_output` |
+| §3.2–§3.6 | the modelling team | `activity_process_register`, `activity_process_duty_profile`, `activity_process_energy_share`, `carrier`, `unit`, `unit_eligibility`, `unit_bill_of_materials`, `unit_abatement_host`, `unit_input_output` |
 | §3.7–§3.8.1 | scenario definition | `infrastructure_scenario`, `scenario_parameters`, `duty_scale_index` |
 | §3.9 | derived at run time (A2) | `process_duty` |
-| §3.10–§3.15 | optional per-premise intelligence (D10) | `premise_process_detail`, `premise_process_energy`, `premise_process_unit` and companions |
+| §3.10–§3.15 | optional per-premise intelligence (D10) | `premise_process_detail`, `premise_process_energy`, `premise_process_unit`, `premise_measured_emissions`, `premise_operating_profile`, `process_load_shape`, `premise_weekly_profile` |
 | §3.16–§3.17 | defaults and the offline layer | `activity_default_unit`, `archetype_coefficient` |
+
+**What the slice reads.** The `carb3` slice (`carb3/src/carb3/load.py`) reads `premise_record`,
+`premise_throughput`, `premise_connection`, `premise_process_detail`, `premise_process_unit`,
+`activity_process_register`, `activity_process_duty_profile`, `carrier`, `unit`,
+`unit_eligibility`, `unit_abatement_host`, `unit_input_output`, `infrastructure_scenario`,
+`scenario_parameters`, `duty_scale_index` and `process_load_shape`. It does not read
+`premise_energy` (a `premise_energy.csv` exists under `carb3/data/premises/` and is unread),
+`activity_process_energy_share`, `unit_bill_of_materials` or `activity_default_unit`, and
+`premise_process_energy`, `premise_measured_emissions`, `premise_operating_profile`,
+`premise_weekly_profile` and `archetype_coefficient` have neither a loader nor a data file;
+`process_duty` is derived, as above. **The published CSVs also carry columns no field table
+below defines**, and the loader requires them on the tables it reads: `comit_commodity` and `provenance` on `carrier`;
+`provenance_ref` on `unit`; `provenance`, `confidence` and `provenance_ref` on
+`unit_input_output`; `notes` and `provenance_ref` on `unit_eligibility`; `provenance` and
+`provenance_ref` on `unit_bill_of_materials`; `confidence` on `unit_abatement_host`; `unit`,
+`provenance` and `confidence` on `scenario_parameters`; `equipment_examples` on
+`activity_process_register`; and `provenance` on `infrastructure_scenario`.
 
 ### 3.1 `premise_record` — the premise itself
 
@@ -533,7 +554,10 @@ sum over the process's duties of share × the incumbent's input per unit of outp
 supplies the incumbent for that conversion, and the rule for a process that draws more than
 one vector, are open; the reference rows that state a share of delivered energy are named with
 them ([notes/20](../notes/20_reference_data_open_questions.md) item 78). A process whose duty
-is a mass of product has one row at 1.00, and the rule asks nothing of it.
+is a mass of product has one row at 1.00, and the rule asks nothing of it. No such row exists
+in the reference data today: all 538 rows of `activity_process_duty_profile.csv` sit on
+`intermediate` carriers, and the slice takes every product duty from the premise's §3.1.2
+throughput row instead (`carb3/src/carb3/sets.py`).
 
 **Rule (a heat or cooling duty must have a grade).** Where the carrier is gradeable,
 `grade_rank` is non-nullable, and it equals the carrier's own `grade_rank`. A heat duty with
@@ -659,7 +683,7 @@ Anything that flows and balances: a fuel, electricity, hydrogen, CO₂, or heat 
 | `carbon_charge` | enum{charged, zero_rated} | — | no | — | Set on `emission` carriers only. `zero_rated` is what makes biogenic CO₂ free to vent and a **credit** to capture (§7.3) |
 | `denominator_kind` | enum{energy, mass} | — | yes | — | D5 |
 | `may_dispose` | boolean | — | yes | — | Whether $d_{c,t}$ exists for this carrier (§5.2). **Derived from `carrier_kind`, not free**: true for `intermediate` and `emission`, false for `primary` and `product`. Stated as a column so the LP builder reads it rather than re-deriving it |
-| `may_import` | boolean | — | yes | — | Whether the carrier may cross the site boundary inwards (D16), and the only thing that decides whether an import exists. A **networked** carrier a `premise_connection` row carries takes the connection-indexed $m_{c,k,t}$; a **delivered** fuel with no connection row takes the site-level $m_{c,t}$ (§5.2). True on every `primary` fuel and on `electricity`; false on `intermediate`, `emission` and `product` carriers |
+| `may_import` | boolean | — | yes | — | Whether the carrier may cross the site boundary inwards (D16), and the only thing that decides whether an import exists. A **networked** carrier a `premise_connection` row carries takes the connection-indexed $m_{c,k,t}$; a **delivered** fuel with no connection row takes the site-level $m_{c,t}$ (§5.2). True on every purchasable `primary` fuel and on `electricity`, and false on the works by-product gases `coke_oven_gas` and `blast_furnace_gas`, which are `primary` but made on site; false on `intermediate`, `emission` and `product` carriers |
 | `may_export` | boolean | — | yes | — | Whether the carrier may cross the site boundary outwards (D16). $x_{c,k,t}$ is declared only where this is true **and** a `premise_connection` row carries $c$ (§5.2) — an export always goes onto a network. True on `electricity`, on a `product` with an outside market, and on `co2_captured`, which leaves through the CO₂ transport network under C9 (infrastructure availability); false on `intermediate`, `emission` and internal `product` carriers |
 | `vector` | enum{electricity, gas, oil, coal, biomass, other} | — | no | — | Required on a `primary` carrier, absent otherwise. The broad grouping §3.3.1's energy shares are keyed on, and the only place a premise's metered energy gets one: `premise_energy` (§3.1.1) reads it from here |
 
@@ -959,7 +983,7 @@ node-keyed, because a cement kiln is not a generic device. Sector specificity li
 `unit_eligibility`, not in the unit's identity.
 
 **Fuel is part of the identity, though — D13.** A unit is keyed
-`(family or node) × primary carrier`: `boiler_gas` and `boiler_hydrogen` are two units. Fuel
+`(family or node) × primary carrier`: `boiler_lt_gas` and `boiler_lt_hydrogen` are two units. Fuel
 was briefly an attribute reached through the carrier bindings of §3.6, and that leaked, because
 capex, `lifetime`, `availability_factor`, `earliest_year` and `min_viable_scale` all differ by
 fuel and a single row cannot carry two values for any of them. `unit_eligibility` is keyed on
@@ -970,7 +994,7 @@ one.
 **What this costs, and what it does not.** Keying on family or node alone gives ~40 units;
 keying per fuel as well gives **~98** before hybrids. The collapse from 397 that matters is
 the one across *sectors* — 331 service rows become 55, because `IFDLTHNGA01` and its
-equivalents in fifteen other sectors are one `boiler_gas` — and D13 does not touch it. The
+equivalents in fifteen other sectors are one `boiler_lt_gas` — and D13 does not touch it. The
 `~95` floor this document's architecture already quoted is the same number. What changes is
 the maintainability claim: adding hydrogen firing is now one unit row per family that can burn
 it, roughly ten rows against the 52 hydrogen technology rows today, rather than one.
@@ -979,8 +1003,8 @@ it, roughly ten rows against the 52 hydrogen technology rows today, rather than 
 that captures a fraction of each CO₂ carrier its hosts produce. The fraction is the train's
 `emission_input` row on that carrier (§3.6), so a capture rate is stated per stream and in one
 place; `unit` carries no rate of its own. **A train may have several hosts**, and under
-D13 (one primary carrier per unit) it usually does: a co-firing kiln is three units, and one
-capture train serves all three. The hosts are therefore named in a table of their own,
+D13 (one primary carrier per unit) it usually does: a co-firing kiln is several units (four for
+the cement works' dry kiln, §3.5.3), and one capture train serves them all. The hosts are therefore named in a table of their own,
 `unit_abatement_host` (§3.5.3), not in a field on the unit. Under D11 (existing plant has an
 age) the train inherits the **earliest** remaining life among its hosts and strands nothing
 while any host still stands.
@@ -1097,10 +1121,11 @@ named one unit at a time) rejects it.
 
 **Rule (one row per host, and D13 is why there are several).** D13 (one primary carrier per
 unit) splits a co-firing machine into one unit per fuel, so a cement works' dry kiln is
-`kiln_dry_coal`, `kiln_dry_gas` and `kiln_dry_wdf`. The single physical capture train bolted
-onto that line therefore has three hosts and writes three rows. The single optional field on
-`unit` that this table replaces could name only one, which either lost two hosts or forced the
-train to be split per host as well — tripling a capex that is paid once.
+`kiln_dry_coal`, `kiln_dry_gas`, `kiln_dry_wdf` and `kiln_dry_oil`. The single physical capture train bolted
+onto that line therefore has four hosts and writes four rows (each cement capture train in
+`unit_abatement_host.csv` does). The single optional field on
+`unit` that this table replaces could name only one, which either lost three hosts or forced the
+train to be split per host as well, quadrupling a capex that is paid once.
 
 **Rule (earliest remaining life).** The train inherits the **minimum** remaining life over its
 hosts, and attracts no stranding charge while **any** host still stands (C3, capacity transfer;
@@ -1183,7 +1208,7 @@ shares would state one premise's blend, and the scarcest stream would cap the tr
 fuel mix differs.
 
 **Rule (exactly one fuel input) — D13.** At most one row carries `role = fuel_input`, and
-that carrier is the unit's fuel. `boiler_gas` names gas; `boiler_hydrogen` is a different
+that carrier is the unit's fuel. `boiler_lt_gas` names gas; `boiler_lt_hydrogen` is a different
 unit. This is what makes a unit's fuel unambiguous, and what §4.1's back-solve, §7.1's
 attribution and §10.2's first condition all assume. Two `fuel_input` rows is rejected at load
 with reason `unit_multi_fuel`.
@@ -1193,9 +1218,9 @@ may draw any number of auxiliary inputs, primary ones included:
 
 | Unit | Inputs | Fuel input | Auxiliary inputs |
 |---|---|---|---|
-| `boiler_gas` | gas | gas | — |
-| `heat_pump_reject` | electricity, source heat below its `grade_in_max` | electricity | source heat (`intermediate`) |
-| `heat_pump_air` | electricity, ambient | electricity | ambient, which is no carrier at all (`draws_ambient`) |
+| `boiler_lt_gas` | gas | gas | — |
+| `heat_pump_lt_reject` | electricity, source heat below its `grade_in_max` | electricity | source heat (`intermediate`) |
+| `heat_pump_lt_air` | electricity, ambient | electricity | ambient, which is no carrier at all (`draws_ambient`) |
 | `ccs_amine` | reboiler gas, auxiliary electricity, the host's CO₂ | gas | **electricity, which is `primary`** (`aux_input`), and the CO₂ carriers (`emission_input`) |
 | `chp_gas_turbine` | gas → heat **and** electricity | gas | — |
 
@@ -1233,14 +1258,14 @@ one scenario's factors into the unit library.
 **Why the trigger is the carrier and not `fuel_input`.** D13 (one primary carrier per unit)
 permits at most one `fuel_input`
 row per unit, but a unit may burn more than one fuel, and the second and later ones have
-nowhere to sit except `aux_input`. **84 rows in `unit_input_output.csv` draw a `primary`
-carrier as `aux_input` today**, across 35 units: `rolling_mill_reheat_gas` takes blast-furnace
+nowhere to sit except `aux_input`. **85 rows in `unit_input_output.csv` draw a `primary`
+carrier as `aux_input` today** (as of 2026-12-05), across 36 units: `rolling_mill_reheat_gas` takes blast-furnace
 gas *and* coke-oven gas, `kiln_fluidbed_wdf` takes gas, coal and both fuel oils. Keying A6 on
 the role alone would have every one of those burn carbon and emit nothing, while §3.4 and §5.1
 say the opposite. Keying it on the carrier reconciles all three statements without a new field:
 a secondary fuel is still a fuel.
 
-**29 of those 84 rows are `electricity`, and they must keep emitting nothing.** That is what
+**30 of those 85 rows are `electricity`, and they must keep emitting nothing.** That is what
 `is_indirect` excludes, and it is not a special case — §7.8 charges an indirect carrier on
 $m_{c,k,t}$, the import, precisely so that a premise generating its own supply is not billed
 the grid factor on power that never came off the grid. Hydrogen carries `is_indirect` for the
@@ -1306,7 +1331,8 @@ Scalar and per-carrier series driving the objective and the constraints.
 
 New parameters: `import_price` and `export_price` per carrier per period; `export_price`
 must be **strictly below** `import_price` (V21, and it is physically true anyway);
-`reinforcement_cost` per voltage band. There is no site-wide area density: how much area a
+`reinforcement_cost` per voltage band, which `scenario_parameters.csv` does not yet carry (the
+slice does not build C11, connection capacity, so nothing reads it). There is no site-wide area density: how much area a
 unit takes is the unit's own attribute, `area_per_capacity` in §3.5, so that C12 binds
 area-bound units and no others.
 
@@ -1316,6 +1342,8 @@ area-bound units and no others.
 **emission-factor series per carrier, `ef_<carrier_id>`**, in kt CO₂ per PJ, from which A6 (the
 problem builder) derives fuel CO₂ (§3.6). `scenario_parameters.csv` holds 16 `ef_` series.
 `ef_electricity_lrmf` is a second electricity series (long-run marginal) that the slice does not read.
+Nor does it read `ef_electricity`: A6 (the problem builder) derives fuel CO₂ only for carriers that are not `is_indirect`,
+and the slice does not build §7.8's charge on an indirect import (§7).
 
 ### 3.8.1 `duty_scale_index` — how a duty moves over the horizon
 
@@ -1747,7 +1775,8 @@ override it only by exception (`unit.load_shape_override`, §3.5).
 `compressed_air` recur across activities. A reference to a process is therefore always the
 pair. The same process name may legitimately carry different shapes at different
 activities — `dewatering_pumping` is `flat` where it follows the line and `standing` where
-it drains a site — so the shape is declared per pair, one row for every register row.
+it drains a site — so the shape is declared per pair, one row for every distinct register pair (370 rows against the
+register's 375, which is keyed on the triple with `process_set_id`).
 
 This is the decomposition that makes the peak question tractable. Declaring shapes per
 unit would multiply the data build by the fuel variants — 82 of 94 COMIT processes
@@ -1892,6 +1921,9 @@ the LP serves.
 **Rule (eligibility is a precondition).** A row whose `(unit_id, carb3_activity,
 process_id)` has no `unit_eligibility` entry is rejected. The default cannot assert plant the
 model would refuse to build, or A4 back-solves a baseline the optimiser cannot reproduce.
+Nothing enforces it yet: `activity_default_unit.csv` holds 4 such rows (as of 2026-12-05), the data
+validator reports them as advisory rather than rejecting them, and the slice does not read this
+entity.
 
 **No electricity co-product field, deliberately.** A CHP's electrical output is already
 described by `unit_input_output` (§3.6), which gives every unit its full carrier vector.
@@ -1946,7 +1978,7 @@ would change a premise's answer without changing any input the reader can see.
 
 ## 4. Algorithms
 
-*Section last updated: 2026-12-04*
+*Section last updated: 2026-12-05*
 
 > **Partially written.** The numbered pseudocode for A1–A9 is outstanding; the delivery plan
 > names its owner. What each algorithm is responsible for, and the two rules that were open
@@ -1965,6 +1997,31 @@ Nine algorithms run the pipeline of §2.1. A1–A9 map onto the stages S1–S9 o
 | A7 | Solve and extract | Solve, extract the pathway, and handle infeasibility by the relaxation ladder of §4.2 |
 | A8 | Assemble output tables | Produce the per-premise pathway rows, each carrying its evidence tier, **the disposal quantities of §5.2 and the §7.7 allocated intensities beside the accounted figures they derive from** |
 | A9 | Aggregate to GB and compare | Roll up across premises; compare against ECUK and the GHGI |
+
+**What the slice builds.** The table states what each algorithm is responsible for; the `carb3`
+slice (`carb3/src/carb3/`) builds part of it:
+
+- **A1 (ingest and validate): partly.** `load.py` checks schemas and keys. The base year is
+  `premise_record.data_year`; §3.1.1's substitution ladder is not built, and none of
+  `duplicate_year_row`, `profile_year_unmatched`, `emissions_year_unmatched` or
+  `missing_throughput` is reported.
+- **A2 (expand premise to duties and candidate units): partly.** A process is sized from
+  `known_activity` times `duty_share` only, with no conversion; §3.3.1's shares and §3.10.1's
+  sub-meters are not read, and a process with a blank `known_activity` yields no duty and is
+  reported. Product duties come from §3.1.2's throughput rows (`sets.py`).
+- **A3 (allocate premise energy onto carriers): not built.**
+- **A4 (back-solve capacity, carrier mix and vintage): partly, in `survival.py`.** Capacity is
+  back-solved from `known_activity` or `known_capacity`, for tier-1 vintage only (§5.3.1); §4.1's
+  carrier-mix rule is not built and no `mix_evidence_tier` is written.
+- **A5 (apply the scenario): partly.** Prices, the carbon price and `co2_transport` availability
+  are read; the archetype coefficients ψ, β, χ, ε are not.
+- **A6 (build the per-premise problem): built**, with the constraints §5.5's slice note lists.
+- **A7 (solve and extract): the solve is built; §4.2's relaxation ladder is not.** A premise with
+  an unservable duty or a start-year shortfall is reported blocked before the LP is built (§5.7,
+  checks 2 and 3), and nothing is relaxed.
+- **A8 (assemble output tables): partly** (`ledger.py`). No evidence tiers and no §7.7 allocated
+  intensities are written.
+- **A9 (aggregate to GB and compare): not built.**
 
 ### 4.1 A4 — the carrier-mix rule
 
@@ -2134,11 +2191,15 @@ train's `co2_captured`) and for **duty units whose primary output another model 
 released, and needs no rule for it: its primary output is a drying band, which no unit draws
 (§3.4). A unit with neither has
 no $z^{\circ}$ column, which is the same as $z^{\circ}_{u,t}=0$. Because a released unit can then
-run past its duty and export the rest, $x_{c,t}$ is bounded by the connection's
-`export_capacity` run flat out ($\text{MW}\times 0.031536$ PJ/yr) for an energy carrier, a blank
+run past its duty and export the rest, $x_{c,t}$ is bounded by `export_capacity` summed over
+every connection that carries the carrier (`sets.export_capacity`), run flat out ($\text{MW}\times 0.031536$ PJ/yr) for an energy carrier, a blank
 capacity counting as 0 (no export), and left unbounded only for a mass carrier, which a MW figure
 cannot bound: a loose stand-in for C11
-(connection capacity) that keeps the LP bounded when an export price beats a unit's cost. The connection-indexed forms $m_{c,k,t}$ and $x_{c,k,t}$ above are the target.
+(connection capacity) that keeps the LP bounded when an export price beats a unit's cost, and
+unlike C11 it is summed across connections. The connection-indexed forms $m_{c,k,t}$ and $x_{c,k,t}$ above are the target.
+**The cascade variable $h_{c \to c',t}$ is not declared** (C10, the grade cascade, is applied as
+an eligibility filter instead, §5.5), so C8 (carrier balance) carries no cascade term: a carrier
+at one band cannot be drawn by a unit whose input sits at a lower band of the same family.
 
 **Total activity is a defined expression, not a variable.**
 $z_{u,t} \equiv \sum_{q \in Q_u} z_{u,q,t} + z^{\circ}_{u,t}$, and it is what C2, C6, C7 and §7
@@ -2262,7 +2323,9 @@ one point:** plant already past its life at the base year counts as zero, with n
 $\Omega_u$ (`survival.py`, `survival_fraction`). That is safe there only because C2 (activity
 limited by available capacity) is an inequality and no stranding charge reads $e_{u,t}$ yet.
 **Tier 3n needs a `vintage_default` setting that no file defines yet**: no column of
-`scenario_parameters.csv` or any other reference table carries it.
+`scenario_parameters.csv` or any other reference table carries it. No `vintage_evidence_tier` is
+written either, and an abatement unit is aged on its own `commissioned_year`, not on its hosts'
+(see the notes under C3, capacity transfer, and C4, incumbent ageing, in §5.5).
 
 **The known approximation.** Under tiers 2 and 3 the incumbent pool is a *distribution* of ages,
 but $e_{u,t}$ is one aggregate variable, so the model charges the pool's **mean** remaining life
@@ -2304,6 +2367,16 @@ $Z^{\text{fuel}}$ above is exact where every $\varepsilon_u = 1$. An import flow
 index, so how $\varepsilon_u$ weights the part of an import that unit $u$ draws is not settled
 here and is open under T23 (complete §5). **Tier A archetypes are deferred, so $\varepsilon_u = 1$
 for every unit in the slice.**
+
+**What else the slice builds of the objective** (`build.py`, the objective function). It
+carries $Z^{\text{capex}}$, $Z^{\text{opex}}$, $Z^{\text{fuel}}$, $Z^{\text{carbon}}$ and
+$Z^{\text{exp}}$; **$Z^{\text{infra}}$, $Z^{\text{net}}$ and $Z^{\text{strand}}$ are not built.**
+Capex is annuitised and charged on the new capacity still standing in the period, so an
+incumbent's capex is sunk; fixed opex is charged on all available capacity $a_{u,t}$, incumbents
+included. Imports are charged `import_price` alone, with no $\tau_{c,t}$ term: the only tariff
+series, `co2_transport_tariff`, is on `co2_captured`, which is not importable, so no figure moves
+today. The command-line switch `--co2-tariff` replaces the `co2_transport_tariff` series with one
+flat value for a sensitivity run.
 
 **Both import terms are priced, and at the same price.** A delivered fuel arriving at
 $m_{c,t}$ (§5.2) costs what a networked one arriving at $m_{c,k,t}$ costs: the connection index
@@ -2376,7 +2449,8 @@ window it inherits is the minimum remaining life over them.
 
 **In the slice C3 is two rows**, `C3_incumbent` for units in $U^0$ (capacity available equals
 what was built and still stands, plus $e_{u,t}$) and `C3_new` for every other unit (capacity
-available equals what was built and still stands).
+available equals what was built and still stands). **Every unit's window, an abatement unit's
+included, runs on its own `lifetime`**: the earliest-host rule above is not built.
 
 **C4 — Incumbent ageing and early retirement (D11).** Incumbent capacity decays by the
 survival function $\eta$, may be retired early against a stranding charge in $\xi$, and the
@@ -2399,7 +2473,8 @@ retirement is charged against $\xi$, and plant that simply died of old age is no
 
 **In the slice C4 is an equality**, $e_{u,t} = \eta_{u,t}E^0_u$ (row `C4`), with no $r_{u,t}$ and
 no stranding charge, so legs (c) and (d) are not built. It is mechanism and not driver: C2 is an
-inequality, so nothing compels an incumbent to run.
+inequality, so nothing compels an incumbent to run. The minimum-over-hosts rule is not built
+either: an incumbent abatement unit ages on its own `commissioned_year` (§5.3.1).
 
 **C5 — No building in the start year.** $n_{u,t_0} = 0 \;\; \forall u$.
 
@@ -2493,6 +2568,11 @@ family. A heat-family `grade_out` compared against a cooling duty's rank is mean
 the family test above is what stops it: without it a boiler with `grade_out` 3 would pass the
 heat test against a rank-2 cooling duty, and against a rank-2 drying duty, which it cannot
 serve because it makes no hot air.
+
+**The slice branches on the family instead.** Its eligibility filter (`sets.py`) compares
+`grade_out` against the duty's rank with a test written per family (cooling the other way round)
+and reads no $\omega_f$ from data. The result is the same for the three families that exist; a
+new family would need a code change there.
 
 **C11 — Connection capacity.** Per connection, never summed across connections, and over
 **connection-indexed flows only** — a delivered fuel arriving at $m_{c,t}$ with no connection
@@ -2631,7 +2711,9 @@ year) and C8 (carrier balance); C9 (infrastructure availability) as the CO₂ ex
 (the grade cascade) as a filter; C13 (a cap is not routed through a consumer) and C14 (a
 capture train treats its hosts' flue gas) in full. **C6 (unit stability), C7 (known changes), C11 (connection
 capacity) and C12 (siting cap) are not built.** The notes under each constraint above say where
-the slice departs from the form written here.
+the slice departs from the form written here. Of the non-degeneracy rule, the price wedge is
+asserted by the data validator (`validate_carb3_data.py`), not by the `carb3` load, and the
+lexicographic tie-break is not built (§9.3).
 
 ### 5.6 The peak factor $\lambda$
 
@@ -2684,7 +2766,7 @@ minimum, the capture check) run after a solve and report.
 | 1 | **Admission screen** | `load.screen_units` | Applies the §3.2 rule that a unit the model cannot fully cost does not enter $U$. A unit is admitted only if it has `capex`, `lifetime`, `fixed_opex`, `availability_factor` and `capacity_to_activity_factor`; at least one `unit_input_output` row; a `fuel_input` row where its class requires one (a declared `fuel_carrier_id` with no `fuel_input` row fails); and an `import_price` in **every** period for every carrier it consumes that can be imported. A cost minimiser reads a gap as free energy, so a unit failing any leg is dropped and reported once per leg |
 | 2 | **Unservable duties** | `sets.diagnose_unservable_duties` | Before the LP is built, names every duty with an empty $U_q$ in a period, by premise and period, together with the units the screen removed |
 | 3 | **Start-year shortfall** | `sets.diagnose_start_year_shortfall` | C1 is an equality, C2 caps each unit at its deliverable capacity, and C5 forbids building in the start year, so the incumbents alone must cover every duty in the first period. This is a transportation problem (incumbents supply, duties demand, an edge wherever the unit is in $U_q$, a `max_share` capping its edge), answered exactly by a **maximum flow**, and the **minimum cut** names the smallest group of duties whose demand exceeds what the incumbents able to serve them can deliver. It is a necessary condition only: units that supply an internal product with no duty (D16) also draw on C2 and are not in the flow |
-| 4 | **Row check** | `build.check_constraint_rows` | After the solve, multiplies the built matrix by the returned solution and verifies every row independently of the solver, so a carrier node that does not balance is caught even when the solver reports `optimal`. Violations are reported with the row, not raised |
+| 4 | **Row check** | `build.check_constraint_rows` | After the solve, multiplies the built matrix by the returned solution and verifies every row independently of the solver, so a carrier node that does not balance is caught even when the solver reports `optimal`. Violations are reported with the row, not raised; in the command-line run a premise with any violation counts as not solved, and the run exits with status 1, as it does for check 6 |
 | 5 | **Recovery unit built below its minimum** | `ledger.check_recovery_scale` | After the solve, lists every recovery unit (§3.5) whose new capacity in a period is positive and below its `min_viable_scale`, with the unit, the period, the capacity built and the floor. The screen in A2 (expanding the premise to duties and candidate units) decides only whether the unit is offered, and the problem has no binary to hold a build at zero or at the floor, so this is reported rather than constrained, as §3.5.1 reports a site whose optimal size lands below a credible minimum. Written to `sub_minimum_recovery.parquet` |
 | 6 | **Capture check** | `ledger.check_capture` | After the solve, V37 (a capture rate is a fraction of its hosts' streams) legs (c) to (f), read back from the output tables rather than from the build: (c) no train captures more of a carrier than $\nu$ times its hosts' gross production; (d) within one host the captured streams stand in that host's production proportions; (e) the trains on one host treat at most its activity in total; (f) the carbon term equals the charged venting less $10^{-3}\pi_t\sum\Gamma$ on the `zero_rated` carriers. The hosts are read from `unit_abatement_host`, never from the build, so a train counted as its own host is caught. **Leg (d) is a consistency check, not an independent one**: its expected value is built from the host's production as the output tables report it, so it catches a per-host row that disagrees with those tables, not a wrong $\iota^{\text{gross}}$, which would be wrong on both sides. Violations are reported by leg and fail the run, because each is a build defect rather than an answer about the data |
 
@@ -2723,7 +2805,7 @@ which the slice builds, builds in a reduced form, or leaves out.
 
 ## 7. Emissions accounting
 
-*Section last updated: 2026-10-07*
+*Section last updated: 2026-12-05*
 
 Emissions have two sources: combustion of a fuel carrier, and process chemistry tied to
 physical throughput. Under D15 both are **carriers**, so this section is a readout of the
@@ -2747,6 +2829,12 @@ and who they are attributed to; none of them is a second calculation.
 | 7.8 | **An indirect carrier is charged on the import, not on consumption.** Where a premise generates some of its own supply, $\sum_u$ consumption exceeds $\sum_k m_{c,k,t}$, and the grid factor applies only to the second |
 | 7.9 | **Disposal is where an emission carrier leaves the site.** $d_{c,t}$ on an `emission` carrier is the venting event and is reported as such (§5.2) |
 | 7.10 | **Non-energy use is not combustion.** A `NEUOTH` feedstock carrier is consumed as material and carries no combustion emissions (§3.4) |
+
+**What the slice builds.** Rules 7.1, 7.3, 7.4 and 7.9 hold in the `carb3` slice, since they are
+the balance itself; the ledger reports disposal and capture but no separate direct total. Rules 7.2 (non-CO₂ gases), 7.5 (reporting categories), 7.6 (reconciliation), 7.7 (allocation)
+and 7.8 (an indirect carrier charged on the import) are not built: no code reads `ef_electricity`
+or `premise_measured_emissions`, so indirect emissions are neither charged nor reported, and the
+ledger allocates nothing (`ledger.py`).
 
 **Two internal role names appear in the slice and in no input table.** A6 (the problem builder)
 files each derived fuel-CO₂ coefficient under the role `emission_derived` (`build.A6_ROLE`), so a
@@ -2830,12 +2918,15 @@ description of what the slice writes today and not this section's contract.
 
 ## 9. Performance and scale
 
-*Section last updated: 2026-09-02*
+*Section last updated: 2026-12-05*
 
 ### 9.1 Problem size
 
 **Not yet written.** The per-premise variable and constraint count, computed from the unit,
-carrier-flow and storage families.
+carrier-flow and storage families. The `carb3` slice already records and prints each premise's
+variable and constraint counts and solve time (`build.solve`, written to `run_report.parquet`),
+which starts the G1 (single-premise solve) measurement, and its tests hold the counts to a band
+derived from the set sizes (`carb3/tests/test_build.py`).
 
 ### 9.2 Scale gates
 
@@ -2862,7 +2953,11 @@ role because the pair alone does not order a store's two rows on one carrier, no
 capture train's. An unordered pair of rows is an unordered pair of columns in the LP, which is
 exactly what V10 forbids. The price-wedge rule of §5.5 removes the
 degeneracy that would otherwise let the solver report either of two equal-cost answers
-(V21).
+(V21, the price wedge).
+
+**The slice does not build the tie-break.** `carb3` pins the solver settings (HiGHS, presolve on,
+single-threaded, version pinned) so that runs repeat, but it applies no lexicographic order
+and leaves degenerate optima visible (`build.SolverSettings`).
 
 ---
 
@@ -2914,7 +3009,8 @@ absent from both sides and a row it maps is compared unit for unit.
 
 **The duties.** Both sides are run on the same demand in every period. `duty_scale_index`
 (§3.8.1) is set so that $D_{q,t}$ equals the demand the R run was given; an empty table
-reproduces a run whose demand is flat.
+reproduces a run whose demand is flat. The `carb3` command line can read another index file in
+place of the reference root's (`--duty-scale-index`).
 
 **What is compared, and how closely.** Objective per site, and energy per carrier per
 period summed over the site. Which constraints bind is not compared: no row mapping exists
@@ -2948,7 +3044,7 @@ pass mark.
 | **V18** | premise | yes | **Carrier balance closes to 1e-6 at every carrier node, every period** |
 | **V19** | load | yes | No unit is eligible for a duty beyond its `grade_out` in service rank, nor for a graded duty outside the `grade_family` of its primary output (C10, the grade cascade): no heat or drying unit above its rank, no cooling unit at a band colder than it reaches. Asserted at load, not per premise |
 | **V20** | load | yes | Five legs, all on the archetype and hybrid-unit data — see below |
-| **V21** | load | yes | The price wedge $p^{\text{exp}} < p^{\text{imp}}$ holds strictly for every carrier and period |
+| **V21** | load | yes | The price wedge $p^{\text{exp}} < p^{\text{imp}}$ holds strictly for every carrier and period. It runs in the data validator; the `carb3` load does not assert it |
 | **V22** | premise | yes | Emissions attribution closes across a carrier chain — four legs, see below |
 | **V23** | load + premise | yes | A4's carrier mix resolves to exactly one tier per unit, tiers are tried in order, and `mix_evidence_tier` appears on every output row |
 | **V24** | load + premise | yes | One measured row per key at the base year or a recorded substitution; no duplicate `(key, year)`; the optional entities of §3.1.1's table report rather than reject |
@@ -2994,7 +3090,7 @@ pass mark.
   the rejecting unit.
 - (d) **A secondary fuel is charged like a first fuel.** A unit holding a combustible
   `primary` carrier on `aux_input` — 55 rows do today — books its carbon. A unit holding
-  `electricity` on `aux_input` — 29 rows — books none.
+  `electricity` on `aux_input` — 30 rows (as of 2026-12-05) — books none.
 
 **V25 runs in both directions, and that is the point.** History must be added at years
 **before and after** the base year. A test that only adds older years passes against an
@@ -3068,7 +3164,7 @@ Widening a range is a manual step in the same commit as the label.
 | # | Failure | Guarded by | Handling |
 |---|---|---|---|
 | 1 | Carrier balance leaks — a unit produces a carrier nothing consumes and it silently vanishes | V18 | Premise assertion |
-| 2 | A duty has no eligible unit after screening, so the premise is infeasible | A7 ladder | Relaxation in the §4.2 order, reported |
+| 2 | A duty has no eligible unit after screening, so the premise is infeasible | A7 ladder | Relaxation in the §4.2 order, reported. The slice has no ladder: it diagnoses the empty set before the build and reports the premise blocked (§5.7, check 2) |
 | 3 | A hybrid unit's capex is not levelised over component lifetimes, so C3's capacity window and C4's stranding charge both key on a wrong $L$ | V20 (c) | Load assertion |
 | 4 | Export price ≥ import price in a scenario, giving non-reproducible onsite capacity | V21 | Load assertion |
 | 5 | A premise matches no archetype | §3.17 `evidence_tier` | Substitution ladder: `fitted` → `substituted` → `default`, recorded on every output row |
@@ -3107,7 +3203,7 @@ Widening a range is a manual step in the same commit as the label.
 
 ## 13. Worked examples
 
-*Section last updated: 2026-10-12*
+*Section last updated: 2026-12-05*
 
 Two examples, both written, each a document of its own because each is long enough to be one
 and because both are published as test fixtures. They share a thirteen-section structure so
@@ -3117,6 +3213,11 @@ that the same step can be read side by side in either.
 |---|---|
 | [A cement works](2026-08-28-carb3-site-energy-system-worked-example-cement.md) | **The parity case**, on the `carb3` slice's synthetic premise `mvp-cement`, so every figure checks against a run. One chemistry node at the top grade, a mass denominator (D5), two products and an internal one (D16), tier-1 vintage on every incumbent, the kiln switching from coal to gas and the grinder substituting clinker, a CCS train treating its host's flue gas under C14 (a capture train treats its hosts' flue gas) with a biogenic credit, and §10.2's carrier-equivalent configuration, which V1b (reproduce the R run) is meant to compare but whose condition 5 its CO₂ export breaks (open, below). C11 (connection capacity), C12 (siting cap), PV and stranding are described, not solved |
 | [A food and drink site](2026-08-28-carb3-site-energy-system-worked-example-food-drink.md) | **The mechanism case.** `IFDLTH`, `IFDSTM`, `IFDDRY`, `IFDREF` and `IFDMOT`: the cross-sector collapse — 84 low-temperature-heat rows across eleven sectors to eight units, of which this dairy reaches seven — a 120 °C duty with boiler, CHP, heat pump and electric resistance competing under C10, a heat pump refused at the 200 °C drying duty, reject heat on its source-class carriers with the chillers' condenser heat and the CHP's exhaust recovered, an existing CHP made visible by §3.16 and producing heat **and** electricity into the carrier balance, PV bounded by C12 while the CHP is not, and an electricity export priced below the import price that stays at zero because the site never has a surplus |
+
+**In the `carb3` slice the dairy's electricity export is not declared at all**: `export_price`
+on `electricity` covers six of the seven periods, with no 2021 row, so the slice refuses the
+export (`sets.export_windows`) and it is zero because it does not exist, not because the site has
+no surplus.
 
 **Cement alone is not sufficient**, and the reason is structural rather than a matter of
 taste: cement carries exactly two process codes, `ICMCLK` and `ICM`. There is no `LTH`, no
