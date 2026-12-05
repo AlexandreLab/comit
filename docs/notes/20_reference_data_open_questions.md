@@ -1541,3 +1541,37 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
        0 across the drying line and 75 others, mostly heat pumps offered at refrigeration or
        motor-only processes, which may still release recovered heat to another process; those
        are outside this item.
+
+80. **`unit.process_id` said a second time where a unit sits, and the two statements could
+    disagree.** `unit_eligibility` already places every unit at `(carb3_activity,
+    process_id)`, and it is the table `carb3` reads. The column on `unit` was set on 52 of the
+    148 units and did three smaller jobs: it seeded the build scripts, it was compared between
+    a capture train and its host, and on six service units it was only a flag, since its value
+    was a label that matched few of their rows (`mobile_plant_diesel` named `mobile_plant` and
+    is offered at 22 pairs under 13 process ids). It disagreed with eligibility once:
+    `refinery_process_heat_gas` named `other_units` and is eligible only at `hydrocracking`
+    and `hydrotreating`. Seven chemistry units left it blank against the rule that required
+    it. *Raised by Alexandre, 2026-12-05, asking why some units carry a `process_id` and
+    whether the output carrier does not already limit them.*
+
+    **Settled 2026-12-05, decided by Alexandre.** The column is dropped. Where a unit sits is
+    stated once, by its eligibility rows. V33 (plant is named one unit at a time) leg (b) now
+    reads "the same process" from them: a host is eligible at one or more of the pairs its
+    train is eligible at. `build_eligibility.py` and `rebuild_eligibility_join.py` read a
+    chemistry unit's node back from the committed file, and the six tied service units are a
+    named list, `NODE_KEYED_SERVICE_UNITS`. No eligibility row, no solver input and no
+    objective moved.
+
+    **Open, three parts.**
+
+    a. *Seven chemistry units have no eligibility row and so can never be built.*
+       `ammonia_smr_gas`, `ccs_amine_ammonia`, `dri_midrex_gas`, `ccs_amine_dri` and the three
+       `glass_furnace_*` units. The blank column used to mark them; now `make data-report`'s
+       list of units with no eligibility row does (34 units, these seven among them).
+    b. *`build_default_unit.py` keeps the six old column values as a map,*
+       `DESIGNATED_SERVICE`, so its choices do not move, including `other_units` for
+       `refinery_process_heat_gas`, where that unit is not eligible. The script's output
+       already differs from the committed `activity_default_unit.csv` in several hundred of its
+       564 rows, before this change, so the table can no longer be regenerated from it.
+    c. *The six tied service units are a list in a script, not data.* Nothing in the tables
+       tells them from a generic unit. If more appear, the flag wants a home in `unit`.

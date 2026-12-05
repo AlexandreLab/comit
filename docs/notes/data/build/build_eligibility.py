@@ -626,6 +626,28 @@ EXCLUSIVITY = {
 # NRMM       diesel mobile plant; unit.csv has no unit for it at all.
 # ---------------------------------------------------------------------------
 CHEMISTRY = "CHEMISTRY"
+
+# The six service units that are tied to named processes rather than offered wherever their
+# duty family occurs. `unit.csv` has no column for this: where a unit sits is stated once, by
+# its rows in unit_eligibility.csv, and this set only tells the family join
+# (rebuild_eligibility_join.py) not to widen those six beyond the rows they already hold.
+NODE_KEYED_SERVICE_UNITS = frozenset({
+    "engine_mot_gas", "mobile_plant_diesel", "mobile_plant_battery",
+    "rolling_mill_reheat_gas", "rolling_mill_reheat_hydrogen", "refinery_process_heat_gas",
+})
+
+
+def node_reach(elig_rows):
+    """unit_id -> the process_ids its unit_eligibility.csv rows name (blank ones left out).
+
+    This is the home of a chemistry unit: the scripts read it back from the committed file,
+    so a new chemistry unit is placed by adding its eligibility row, nowhere else.
+    """
+    reach = defaultdict(set)
+    for r in elig_rows:
+        if r["process_id"].strip():
+            reach[r["unit_id"]].add(r["process_id"])
+    return reach
 NRMM = "NRMM"
 
 PROCESS_FAMILIES = {
@@ -1002,6 +1024,7 @@ def main():
     refrigeration = {key for key, fams in duty_families.items() if fams == {"REF"}}
 
     unit_by_id = {u["unit_id"]: u for u in units}
+    home = node_reach(read("unit_eligibility.csv"))  # read back before it is rewritten
     carrier_ids = {c["carrier_id"] for c in carriers}
 
     # -- deliverable 1: decarbonisation_option_unit.csv ---------------------
@@ -1041,8 +1064,9 @@ def main():
     # -- deliverable 3: unit_eligibility.csv -------------------------------
     units_by_node = defaultdict(list)
     for u in units:
-        if u["spine"] == "chemistry" and u["process_id"]:
-            units_by_node[u["process_id"]].append(u["unit_id"])
+        if u["spine"] == "chemistry":
+            for node in sorted(home.get(u["unit_id"], ())):
+                units_by_node[node].append(u["unit_id"])
 
     # rows keyed on (unit_id, activity, process_id); first write wins, and the
     # sources are visited in descending order of evidence.
@@ -1096,13 +1120,13 @@ def main():
                     and REFRIGERATION_ONLY[unit_id] != ((act, proc) in refrigeration)):
                 continue  # note 23 decision 4: each reject class through its own unit
             u = unit_by_id[unit_id]
-            if u["spine"] == "chemistry" and u["process_id"] != proc:
+            if u["spine"] == "chemistry" and proc not in home.get(unit_id, ()):
                 # A chemistry unit only serves its own node (D5).  The seven
-                # chemistry units PHASE1_units.md lists with a blank process_id
+                # chemistry units with no eligibility row at all (PHASE1_units.md)
                 # have no host in the register, so they are skipped here too
                 # rather than being landed on whatever process the option maps
                 # to; they are listed in DONE_eligibility.md.
-                if not u["process_id"]:
+                if not home.get(unit_id):
                     unplaceable_chemistry.add(unit_id)
                 continue
             if put(unit_id, act, proc, "", "", "", "bref", "CARB3_OPT_LIB", note):

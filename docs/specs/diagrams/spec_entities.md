@@ -2,13 +2,13 @@
 
 Generated from [the implementation specification](../2026-08-28-carb3-site-energy-system-implementation.md) by `docs/notes/examples/build_spec_flow_diagram.py`. Do not edit by hand — regenerate.
 
-The 26 entities of §3 and the 45 relationships between them, read straight out of the field tables: the Key column supplies the primary keys, and an arrow to a table name in either the Key or the Validation column supplies the foreign keys. Nothing here is maintained by hand, so a foreign key added to the spec appears on the next regeneration and one removed disappears.
+The 26 entities of §3 and the 44 relationships between them, read straight out of the field tables: the Key column supplies the primary keys, and an arrow to a table name in either the Key or the Validation column supplies the foreign keys. Nothing here is maintained by hand, so a foreign key added to the spec appears on the next regeneration and one removed disappears.
 
 ## How the tables relate
 
 Read `A ||--o{ B` as *one A, many B*. `|{` on the child end marks an **identifying** relationship — the foreign key is part of B's own primary key, so a B cannot exist without its A. `|o` on the parent end marks a foreign key the child may leave unset.
 
-A composite foreign key is drawn once, with its columns merged onto the label: 60 foreign-key columns become 45 arrows.
+A composite foreign key is drawn once, with its columns merged onto the label: 59 foreign-key columns become 44 arrows.
 
 ```mermaid
 erDiagram
@@ -23,7 +23,6 @@ erDiagram
     activity_process_register ||--|{ activity_process_duty_profile : "carb3_activity, process_set_id, process_id"
     carrier |o--o{ activity_process_duty_profile : "carrier_id, grade_rank"
     activity_process_register ||--|{ activity_process_energy_share : "carb3_activity, process_set_id, process_id"
-    activity_process_register |o--o{ unit : "process_id"
     carrier |o--o{ unit : "fuel_carrier_id, grade_out, grade_in_max"
     process_load_shape |o--o{ unit : "load_shape_override"
     unit ||--|{ unit_eligibility : "unit_id"
@@ -126,7 +125,6 @@ flowchart LR
     activity_process_duty_profile -->|carb3_activity, process_set_id, process_id| activity_process_register
     activity_process_duty_profile -->|carrier_id, grade_rank| carrier
     activity_process_energy_share -->|carb3_activity, process_set_id, process_id| activity_process_register
-    unit -->|process_id| activity_process_register
     unit -->|fuel_carrier_id, grade_out, grade_in_max| carrier
     unit -->|load_shape_override| process_load_shape
     unit_eligibility -->|unit_id| unit
@@ -213,7 +211,6 @@ erDiagram
     activity_process_register ||--|{ activity_process_duty_profile : "carb3_activity, process_set_id, process_id"
     carrier |o--o{ activity_process_duty_profile : "carrier_id, grade_rank"
     activity_process_register ||--|{ activity_process_energy_share : "carb3_activity, process_set_id, process_id"
-    activity_process_register |o--o{ unit : "process_id"
     carrier |o--o{ unit : "fuel_carrier_id, grade_out, grade_in_max"
     process_load_shape |o--o{ unit : "load_shape_override"
     unit ||--|{ unit_eligibility : "unit_id"
@@ -347,7 +344,6 @@ erDiagram
     enum unit_class "required"
     enum spine "required"
     string duty_family "optional"
-    string process_id FK "optional"
     string fuel_carrier_id FK "optional"
     integer grade_out FK "optional"
     integer grade_in_max FK "optional"

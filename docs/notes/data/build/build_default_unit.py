@@ -2,7 +2,7 @@
 """Lane default_unit (T18): build docs/notes/data/activity_default_unit.csv."""
 import csv, collections, os
 
-B = '/Users/alexandrecanet/Documents/01_Code/comit/docs/notes/data/'
+B = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '')
 OUT = B + 'activity_default_unit.csv'
 
 dp  = list(csv.DictReader(open(B+'activity_process_duty_profile.csv')))
@@ -15,6 +15,30 @@ elig = collections.defaultdict(set)
 for r in el:
     if r['process_id']:
         elig[(r['carb3_activity'], r['process_id'])].add(r['unit_id'])
+
+# Where a unit sits is stated once, by its eligibility rows; unit.csv has no process column.
+# A chemistry unit is designated at every process its rows name. The six node-keyed service
+# units (build_eligibility.NODE_KEYED_SERVICE_UNITS) are designated only at the one process
+# below, which is the value unit.csv's dropped process_id column held for each: kept
+# verbatim so this script's choices do not move (note 20 item 80 records that
+# refinery_process_heat_gas is not eligible at the process it names).
+home = collections.defaultdict(set)
+for r in el:
+    if r['process_id']:
+        home[r['unit_id']].add(r['process_id'])
+DESIGNATED_SERVICE = {
+    'engine_mot_gas': 'other_process', 'mobile_plant_diesel': 'mobile_plant',
+    'mobile_plant_battery': 'mobile_plant', 'rolling_mill_reheat_gas': 'hot_rolling_mill',
+    'rolling_mill_reheat_hydrogen': 'hot_rolling_mill',
+    'refinery_process_heat_gas': 'other_units',
+}
+NODE_KEYED = {u for u in un if un[u]['spine'] == 'chemistry'} | set(DESIGNATED_SERVICE)
+
+def designated(u, proc):
+    """A node-keyed unit at the process it is built for."""
+    if u in DESIGNATED_SERVICE:
+        return DESIGNATED_SERVICE[u] == proc
+    return un[u]['spine'] == 'chemistry' and proc in home[u]
 
 vec = collections.defaultdict(dict)
 for r in ep:
@@ -196,12 +220,12 @@ def pool_for(act, proc, fam, g):
     ok = {u for u in raw if gi(un[u]['grade_out']) is None or g is None
           or gi(un[u]['grade_out']) >= g}
     # designated unit for this process (rolling mill, refinery heater) wins outright
-    des = {u for u in ok if un[u]['process_id'] == proc}
+    des = {u for u in ok if designated(u, proc)}
     if des: return des, un[sorted(des)[0]]['duty_family'], ''
     for f in FAM_PREF.get(fam, [fam]):                       # (i) eligible + C10 + family
         p = {u for u in ok if un[u]['duty_family'] == f}
         if p: return p, f, ('' if f == fam else 'FAMILY_FALLBACK')
-    des = {u for u in raw if un[u]['process_id'] == proc}
+    des = {u for u in raw if designated(u, proc)}
     if des: return des, un[sorted(des)[0]]['duty_family'], 'C10_CONFLICT'
     for f in FAM_PREF.get(fam, [fam]):                       # (ii) eligible, C10 broken, family
         p = {u for u in raw if un[u]['duty_family'] == f}
@@ -210,12 +234,12 @@ def pool_for(act, proc, fam, g):
     if raw: return raw, None, 'C10_CONFLICT'
     for f in FAM_PREF.get(fam, [fam]):                       # (iv) not eligible at all
         p = {u for u in un if un[u]['duty_family'] == f and un[u]['unit_class'] not in EXCLUDE_CLASS
-             and u not in NOVEL and u not in FUTURE_UNITS and not un[u]['process_id']
+             and u not in NOVEL and u not in FUTURE_UNITS and u not in NODE_KEYED
              and (gi(un[u]['grade_out']) is None or g is None or gi(un[u]['grade_out']) >= g)}
         if p: return p, f, 'NO_ELIGIBILITY'
     for f in FAM_PREF.get(fam, [fam]):
         p = {u for u in un if un[u]['duty_family'] == f and un[u]['unit_class'] not in EXCLUDE_CLASS
-             and u not in NOVEL and u not in FUTURE_UNITS and not un[u]['process_id']}
+             and u not in NOVEL and u not in FUTURE_UNITS and u not in NODE_KEYED}
         if p: return p, f, 'NO_ELIGIBILITY+C10_CONFLICT'
     return set(), None, 'NO_UNIT'
 
@@ -246,7 +270,7 @@ for d in dp:
     act, ps, proc, fam = d['carb3_activity'], d['process_set_id'], d['process_id'], d['duty_family']
     g = gi(d['grade_rank']); key = (act, ps, proc)
     cand = candidates(act, proc, g)
-    chem = sorted(u for u in cand if un[u]['spine'] == 'chemistry' and un[u]['process_id'] == proc)
+    chem = sorted(u for u in cand if un[u]['spine'] == 'chemistry')
     dukes = COMIT_TO_DUKES.get(xw.get(act, ''), '')
     share_chp = CHP_SHARE.get(dukes, 0.0)
 
@@ -334,13 +358,13 @@ for d in dp:
             # resistance heater is not the 2024 incumbent, so take the library's own
             # unit for that family and fuel and record the eligibility gap
             lib = {x for x in un if un[x]['duty_family'] == (pick_fam or fam)
-                   and un[x]['fuel_carrier_id'] == want and not un[x]['process_id']
+                   and un[x]['fuel_carrier_id'] == want and x not in NODE_KEYED
                    and x not in NOVEL and x not in FUTURE_UNITS
                    and un[x]['unit_class'] not in EXCLUDE_CLASS
                    and un[x]['unit_class'] != 'generator'}
             if not lib:
                 lib = {x for x in un if un[x]['duty_family'] in HEAT_FAMS
-                       and un[x]['fuel_carrier_id'] == want and not un[x]['process_id']
+                       and un[x]['fuel_carrier_id'] == want and x not in NODE_KEYED
                        and x not in NOVEL and x not in FUTURE_UNITS
                        and un[x]['unit_class'] not in EXCLUDE_CLASS
                    and un[x]['unit_class'] != 'generator'

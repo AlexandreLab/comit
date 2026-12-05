@@ -100,7 +100,7 @@ REFERENCE_SCHEMA: dict[str, _ReferenceSchema] = {
     ),
     "unit": (
         (
-            "unit_id", "unit_name", "unit_class", "spine", "duty_family", "process_id",
+            "unit_id", "unit_name", "unit_class", "spine", "duty_family",
             "fuel_carrier_id", "grade_out", "grade_in_max", "capex", "fixed_opex",
             "lifetime", "availability_factor", "capacity_to_activity_factor",
             "area_per_capacity", "min_viable_scale",
@@ -399,7 +399,9 @@ def load_reference_tables(
         name: _coerce(_read_table(paths[name], required, optional), name)
         for name, (required, optional) in REFERENCE_SCHEMA.items()
     }
-    _resolve_abatement_host_keys(frames["unit_abatement_host"], frames["unit"], root)
+    _resolve_abatement_host_keys(
+        frames["unit_abatement_host"], frames["unit"], frames["unit_eligibility"], root
+    )
     _check_drying_carriers(
         frames["carrier"], frames["activity_process_duty_profile"], frames["unit"],
         frames["unit_input_output"], root,
@@ -604,13 +606,25 @@ def _check_energy_closure(
         )
 
 
-def _resolve_abatement_host_keys(hosts: pd.DataFrame, units: pd.DataFrame, root: Path) -> None:
+def _resolve_abatement_host_keys(
+    hosts: pd.DataFrame, units: pd.DataFrame, eligibility: pd.DataFrame, root: Path
+) -> None:
     """Both keys of every ``unit_abatement_host`` row are units (§3.5.3, both ``→ unit``).
 
     V33 (plant is named one unit at a time) leg (b) then holds on each row: ``unit_id`` is an
-    ``abatement`` unit, ``host_unit_id`` is a ``converter`` with the same ``process_id``, and
-    no unit hosts itself.
+    ``abatement`` unit, ``host_unit_id`` is a ``converter`` that runs the same process, and
+    no unit hosts itself. "The same process" is read from ``unit_eligibility``, the one
+    table that says where a unit sits: the host is eligible at one or more of the
+    ``(carb3_activity, process_id)`` pairs the train is eligible at. A train with no
+    eligibility row cannot be built anywhere and is not held to it.
     """
+    reach: dict[str, set[tuple[str, str]]] = {}
+    for unit_id, activity, process_id in zip(
+        eligibility["unit_id"], eligibility["carb3_activity"], eligibility["process_id"],
+        strict=True,
+    ):
+        if not pd.isna(process_id) and str(process_id):
+            reach.setdefault(str(unit_id), set()).add((str(activity), str(process_id)))
     known = set(units["unit_id"])
     for column in ("unit_id", "host_unit_id"):
         for unit_id in sorted(set(hosts[column].dropna()) - known):
@@ -637,13 +651,12 @@ def _resolve_abatement_host_keys(hosts: pd.DataFrame, units: pd.DataFrame, root:
                 f"{where}: host {host_id!r} of {train_id!r} has unit_class "
                 f"{host['unit_class']!r}, not converter (§3.5.3; V33 leg b)"
             )
-        # Two blank process_ids count as the same: both sit on no named process.
-        if (train["process_id"] if not pd.isna(train["process_id"]) else "") != (
-            host["process_id"] if not pd.isna(host["process_id"]) else ""
-        ):
+        train_reach = reach.get(str(train_id), set())
+        if train_reach and not train_reach & reach.get(str(host_id), set()):
             raise ResolutionError(
-                f"{where}: host {host_id!r} is on process {host['process_id']!r} but "
-                f"{train_id!r} is on {train['process_id']!r} (§3.5.3; V33 leg b)"
+                f"{where}: host {host_id!r} shares no process with {train_id!r}: "
+                f"unit_eligibility.csv offers the train at {sorted(train_reach)} and the "
+                "host at none of them (§3.5.3; V33 leg b)"
             )
 
 
