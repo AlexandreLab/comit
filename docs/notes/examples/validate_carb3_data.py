@@ -452,9 +452,30 @@ UNIT_FAMILIES = DUTY_FAMILIES | {"EN"}
 # which the enum does not admit at all. A duty-profile row on any of them is refused.
 NON_DUTY_FAMILIES = {"EN", "NEUOTH", "HRS"}
 # §3.4's duty-family-to-carrier table, by what the family's carrier must be.
-HEAT_DUTY_FAMILIES = {"LTH", "HTH", "STM", "DRY", "SPC", "PHEAT"}
+HEAT_DUTY_FAMILIES = {"LTH", "HTH", "STM", "SPC", "PHEAT"}
 COOLING_DUTY_FAMILIES = {"REF"}
-GRADE_FAMILIES = {"heat", "cooling"}
+DRYING_DUTY_FAMILIES = {"DRY"}
+# §3.4's grade families, and which way C10 (the grade cascade) runs in each: omega_f in
+# §5.5. +1 serves downwards (a hotter band serves a cooler duty), -1 upwards (a colder band
+# serves a warmer duty). Drying is hot air at the heat bands' temperatures, so it runs as heat
+# does. `carb3/src/carb3/load.py` carries the same set; the two must agree.
+GRADE_DIRECTION = {"heat": +1, "drying": +1, "cooling": -1}
+GRADE_FAMILIES = set(GRADE_DIRECTION)
+
+
+def reaches(fam: str, grade_out: int, rank: int) -> bool:
+    """C10 (the grade cascade): a unit at `grade_out` serves a duty at `rank` in family `fam`.
+
+    The one place the validator decides a cascade's direction. It used to be written
+    `g >= n if fam == "heat" else g <= n` at four call sites, which read any family that is
+    not heat as cooling: a grade-4 dryer was then refused a grade-2 drying duty."""
+    return GRADE_DIRECTION[fam] * (grade_out - rank) >= 0
+
+
+def cascades_into(fam: str, made: int, drawn: int) -> bool:
+    """C8's (carrier balance's) cascade: a band made at rank `made` can feed a draw at rank
+    `drawn` of the same family, strictly down the heat and drying ladders, up the cooling one."""
+    return GRADE_DIRECTION[fam] * (made - drawn) > 0
 SPEC_ENUMS = {
     ("carrier.csv", "carrier_kind"): {"primary", "intermediate", "product", "emission"},
     ("carrier.csv", "carbon_charge"): {"charged", "zero_rated"},
@@ -758,9 +779,9 @@ def _duty_carrier_findings(duty: list[dict], car: list[dict]
 
     (a) no duty row names a `primary` or `emission` carrier — an `OTH` row on `electricity`
         makes C8 (carrier balance) circular at the `electricity` node (§3.4).
-    (c) each family's rows sit on the carrier §3.4's table names for it: the six heat
-        families on a heat band, `REF` on a cooling band, `MOT` on `motive_power`, `OTH` on a
-        non-gradeable service carrier. A `product` carrier with `may_export` true is a
+    (c) each family's rows sit on the carrier §3.4's table names for it: the five heat
+        families on a heat band, `DRY` on a drying band, `REF` on a cooling band, `MOT` on
+        `motive_power`, `OTH` on a non-gradeable service carrier. A `product` carrier with `may_export` true is a
         legitimate duty on any row (§3.9) and is not judged here."""
     carriers = {c["carrier_id"]: c for c in car}
     on_fuel: list[str] = []
@@ -782,6 +803,8 @@ def _duty_carrier_findings(duty: list[dict], car: list[dict]
             ok = fam == "heat"
         elif f in COOLING_DUTY_FAMILIES:
             ok = fam == "cooling"
+        elif f in DRYING_DUTY_FAMILIES:
+            ok = fam == "drying"
         elif f == "MOT":
             ok = cid == "motive_power"
         elif f == "OTH":
@@ -795,9 +818,9 @@ def _duty_carrier_findings(duty: list[dict], car: list[dict]
 
 def check_duty_family_carriers(duty: list[dict], car: list[dict]) -> Result:
     """BLOCKING. V34 (duties are services at a grade) leg (c): every row sits on its family's
-    carrier — `REF` on a cooling band, the heat families on a heat band, `MOT` on
-    `motive_power`, `OTH` on a service carrier. Blocking since note 22 Task 3 put the 17
-    `REF` rows on cooling bands (2026-09-25); the grade on each is `check_duty_profile`'s
+    carrier: `REF` on a cooling band, the heat families on a heat band, `DRY` on a drying
+    band, `MOT` on `motive_power`, `OTH` on a service carrier. Blocking since note 22 Task 3
+    put the 17 `REF` rows on cooling bands (2026-09-25); the grade on each is `check_duty_profile`'s
     leg (b)."""
     r = Result("V34 (duties are services at a grade) (c): each family on its carrier")
     _, off_family = _duty_carrier_findings(duty, car)
@@ -872,6 +895,122 @@ def check_unit_grade_out(unit: list[dict], io: list[dict], car: list[dict]) -> R
     return r
 
 
+def check_drying_carriers(duty: list[dict], unit: list[dict], io: list[dict],
+                          car: list[dict]) -> Result:
+    """BLOCKING. V34 (duties are services at a grade) legs (e) to (h): drying is a carrier
+    family, and the data says so everywhere (§3.4).
+
+    Two rules used to be code in `carb3`: a drying duty takes dryers only, and a dryer's heat
+    is never released into the carrier balance. Both now follow from the data, the first
+    from C10's (the grade cascade's) family test and the second from a drying carrier having
+    no drawer, so the data is what is checked:
+
+    (e) a duty row is `DRY` if and only if its carrier is in the drying family;
+    (f) a unit is `DRY` if and only if its primary output is in the drying family;
+    (g) no `unit_input_output` input row names a drying carrier;
+    (h) each drying band's `grade_label` equals the heat band's of the same rank, so the
+        two ladders cannot drift apart. `rebuild_eligibility_join.py` compares
+        `dryer_steam`'s drying `grade_out` with its heat input's rank, which is right only
+        while they are aligned.
+
+    `carb3/src/carb3/load.py` refuses (e) to (g) at load as well, since `carb3` can be
+    pointed at another reference root."""
+    r = Result("V34 (duties are services at a grade) (e)-(h): drying is a carrier family")
+    fam = {c["carrier_id"]: grade_family(c) for c in car}
+    drying = {cid for cid, f in fam.items() if f == "drying"}
+    for i, row in enumerate(duty, start=2):
+        if (row["duty_family"] in DRYING_DUTY_FAMILIES) != (row["carrier_id"] in drying):
+            r.fail(f"row {i} {row['carb3_activity']} / {row['process_id']} "
+                   f"{row['duty_family']} on {row['carrier_id']} (V34 (e): a duty is DRY if "
+                   "and only if its carrier is a drying band)")
+    made: dict[str, set[str]] = defaultdict(set)
+    for row in io:
+        if row["role"] == "primary_output":
+            made[row["unit_id"]].add(row["carrier_id"])
+        elif row["role"] in INPUT_ROLES and row["carrier_id"] in drying:
+            r.fail(f"{row['unit_id']}: {row['role']} on {row['carrier_id']} (V34 (g): hot "
+                   "air on the product is drawn by no unit)")
+    dryers = 0
+    for u in unit:
+        out = made.get(u["unit_id"], set())
+        is_dryer = u["duty_family"] in DRYING_DUTY_FAMILIES
+        dryers += is_dryer
+        if (is_dryer and not (out and out <= drying)) or (not is_dryer and out & drying):
+            r.fail(f"{u['unit_id']}: duty_family {u['duty_family']!r}, primary output "
+                   f"{', '.join(sorted(out)) or 'none'} (V34 (f): a unit is DRY if and only "
+                   "if its primary output is a drying band)")
+    labels = {(grade_family(c), c["grade_rank"].strip()): c["grade_label"].strip()
+              for c in car if grade_family(c)}
+    for c in car:
+        if c["carrier_id"] in drying:
+            heat = labels.get(("heat", c["grade_rank"].strip()))
+            if heat != c["grade_label"].strip():
+                r.fail(f"{c['carrier_id']}: grade_label {c['grade_label']!r} at rank "
+                       f"{c['grade_rank']}, heat band of that rank {heat!r} (V34 (h): the "
+                       "drying ladder is the heat ladder)")
+    n_duty = sum(1 for d in duty if d["duty_family"] in DRYING_DUTY_FAMILIES)
+    r.note = f"{len(drying)} drying bands, {n_duty} drying duty rows, {dryers} dryers"
+    return r
+
+
+def dead_eligibility_rows(elig: list[dict], duty: list[dict], io: list[dict],
+                          car: list[dict]) -> list[tuple[int, dict, bool]]:
+    """Eligibility rows whose unit can serve no duty at its process, as (line, row, drying).
+
+    A row names a process; its unit serves a duty there when its primary output is the
+    duty's carrier, or for a graded output a band of the duty carrier's family (C10, the
+    grade cascade, before the grade test, which V19 owns). Skipped: activity-level rows,
+    which reach every process; units with no primary output, which the admission screen
+    owns; and node units that make a `product`, whose duty rows classify (§3.9).
+
+    `drying` marks the class note 25 deleted: a dryer at a process with no drying duty, or a
+    non-dryer at a process whose only duties are drying. The rest are kept on purpose for
+    now: most are heat pumps offered at refrigeration or motor-only processes, which can
+    still release what they make to another process's units through C8 (carrier balance)."""
+    carriers = {c["carrier_id"]: c for c in car}
+    prim = _primary_output(io)
+    here: dict[tuple, set[str]] = defaultdict(set)
+    for d in duty:
+        here[(d["carb3_activity"], d["process_id"])].add(d["carrier_id"])
+    out: list[tuple[int, dict, bool]] = []
+    for i, row in enumerate(elig, start=2):
+        made = prim.get(row["unit_id"])
+        if not row["process_id"].strip() or made not in carriers:
+            continue
+        if carriers[made]["carrier_kind"] == "product":
+            continue
+        fam = grade_family(carriers[made])
+        duties = here.get((row["carb3_activity"], row["process_id"]), set())
+        if any(c == made if fam is None else grade_family(carriers[c]) == fam
+               for c in duties if c in carriers):
+            continue
+        families = {grade_family(carriers[c]) for c in duties if c in carriers}
+        out.append((i, row, fam == "drying" or (bool(duties) and families == {"drying"})))
+    return out
+
+
+def check_dead_eligibility_rows(elig: list[dict], duty: list[dict], io: list[dict],
+                                car: list[dict]) -> Result:
+    """ADVISORY (note 25, decided 2026-12-04). Eligibility rows whose unit can serve no duty
+    at its process; see `dead_eligibility_rows`. The drying class is reported first and
+    should stay 0: note 25 deleted its 97 rows (note 20 item 79)."""
+    r = Result("eligibility rows whose unit serves no duty at its process (advisory)",
+               blocking=False)
+    rows = dead_eligibility_rows(elig, duty, io, car)
+    drying = [x for x in rows if x[2]]
+    by_unit: dict[str, int] = defaultdict(int)
+    for _, row, _ in rows:
+        by_unit[row["unit_id"]] += 1
+    r.note = (f"{len(drying)} across the drying boundary (note 25), {len(rows) - len(drying)} "
+              f"others, of {len(elig)} rows")
+    for i, row, _ in drying:
+        r.detail(f"  drying: unit_eligibility.csv:{i} {row['unit_id']} at "
+                 f"{row['carb3_activity']} / {row['process_id']}")
+    for u, n in sorted(by_unit.items(), key=lambda kv: (-kv[1], kv[0])):
+        r.detail(f"  {u}: {n}")
+    return r
+
+
 def _eligible_sets(elig: list[dict]) -> tuple[dict[tuple, set[str]], dict[str, set[str]]]:
     """Per (activity, process) and per activity (the blank-`process_id` rows), the units
     `unit_eligibility` admits. An activity-level row admits its unit at every process of
@@ -929,7 +1068,7 @@ def check_unsourced_draws(elig: list[dict], io: list[dict], car: list[dict],
             return False
         for p in produced:
             pf, pg = rank(p)
-            if pf == fam and pg is not None and (pg > g if fam == "heat" else pg < g):
+            if pf == fam and pg is not None and cascades_into(fam, pg, g):
                 return True
         return False
 
@@ -978,7 +1117,7 @@ def check_unsourced_draws(elig: list[dict], io: list[dict], car: list[dict],
 # (activity, process) or by an activity-level row with a blank `process_id`, and its
 # `primary_output` row is the duty's carrier — for a graded duty, a carrier in the same
 # `grade_family` whose `grade_out` reaches the duty's rank in C10's (the grade cascade's)
-# direction: at or above it for heat, at or below it for cooling. A unit with no
+# direction: at or above it for heat and drying, at or below it for cooling. A unit with no
 # coefficients serves nothing. A blank `grade_out` on a unit with a gradeable output reads
 # as its output's own rank (§3.5 requires it; note 22 Task 6 fills the one blank).
 
@@ -1067,7 +1206,7 @@ def unservable_duties(duty: list[dict], elig: list[dict], unit: list[dict],
         for uid in prim:
             if uid in units and fam_rank(prim[uid])[0] == dfam:
                 g = reach(uid)
-                if g is not None and (g >= drank if dfam == "heat" else g <= drank):
+                if g is not None and reaches(dfam, g, drank):
                     return True
         return False
 
@@ -1081,10 +1220,6 @@ def unservable_duties(duty: list[dict], elig: list[dict], unit: list[dict],
         kind = carriers.get(cid, {}).get("carrier_kind")
         family_units = [u for u in admitted if u in prim
                         and (prim[u] == cid or (dfam and fam_rank(prim[u])[0] == dfam))]
-        if row["duty_family"] == "DRY":
-            # Spec section 3.5.1: a drying duty takes DRY units only, as carb3 enforces at
-            # load; a hot-water unit an options row offers here does not serve it.
-            family_units = [u for u in family_units if units[u]["duty_family"] == "DRY"]
 
         def serves(u: str) -> bool:
             if dfam is None or drank is None:
@@ -1092,7 +1227,7 @@ def unservable_duties(duty: list[dict], elig: list[dict], unit: list[dict],
             g = reach(u)
             if g is None:
                 return False
-            return g >= drank if dfam == "heat" else g <= drank
+            return reaches(dfam, g, drank)
 
         detail = ""
         if kind in {"primary", "emission"}:
@@ -1158,8 +1293,8 @@ def check_v19_grade_out(elig: list[dict], duty: list[dict], unit: list[dict],
 
     `unit_eligibility` is keyed per process, not per duty, so the test here is: a unit with a
     gradeable primary output, offered at a process with duty rows in that grade family, must
-    reach at least one of them in C10's direction (the grade cascade: at or above for heat,
-    at or below for cooling). A unit that reaches none is eligible only beyond its
+    reach at least one of them in C10's direction (the grade cascade: at or above for heat
+    and drying, at or below for cooling). A unit that reaches none is eligible only beyond its
     `grade_out` - a heat pump offered where every heat duty is hotter than it can make.
 
     BLOCKING on the rows rebuilt from the join (`provenance` proxy, note 22 Task 10), which
@@ -1191,7 +1326,7 @@ def check_v19_grade_out(elig: list[dict], duty: list[dict], unit: list[dict],
         g = units[uid]["grade_out"].strip()
         g = int(g) if g else int(c["grade_rank"])
         checked += 1
-        if any(g >= n if fam == "heat" else g <= n for n in need):
+        if any(reaches(fam, g, n) for n in need):
             continue
         msg = (f"unit_eligibility.csv:{i} {uid} at {row['carb3_activity']} / {p}: grade_out "
                f"{g} reaches none of the {fam} duties there (ranks "
@@ -1243,7 +1378,7 @@ def check_default_unit_serves(du: list[dict], duty: list[dict], unit: list[dict]
             g = units[uid]["grade_out"].strip()
             g = int(g) if g else int(oc["grade_rank"])
             n = int(d["grade_rank"])
-            ok = ok or (g >= n if fam == "heat" else g <= n)
+            ok = ok or reaches(fam, g, n)
         if not ok:
             bad.append(f"row {i} {row['carb3_activity']} / {row['process_id']} "
                        f"{row['duty_family']}: {uid} "
@@ -2204,6 +2339,7 @@ def run() -> tuple[list[Result], dict[str, list[dict]]]:
         check_duty_profile(duty, reg, car),
         check_duty_families(duty),
         check_duty_family_carriers(duty, car),
+        check_drying_carriers(duty, unit, tables["unit_input_output.csv"], car),
         check_process_crosswalk(tables["carb3_comit_process_crosswalk.csv"], reg),
         check_units(unit, tables["unit_input_output.csv"],
                     tables["unit_bill_of_materials.csv"], car, reg),
@@ -2233,6 +2369,7 @@ def run() -> tuple[list[Result], dict[str, list[dict]]]:
         check_unit_grade_out(unit, tables["unit_input_output.csv"], car),
         check_unsourced_draws(elig, tables["unit_input_output.csv"], car, duty),
         check_duty_coverage(duty, elig, unit, tables["unit_input_output.csv"], car),
+        check_dead_eligibility_rows(elig, duty, tables["unit_input_output.csv"], car),
     ]
     if "activity_default_unit.csv" in tables:
         results.append(check_default_unit_serves(tables["activity_default_unit.csv"], duty,

@@ -56,6 +56,16 @@ INPUT_ROLES: frozenset[str] = frozenset({"fuel_input", "aux_input", "emission_in
 #: takes in. ``validate_carb3_data.py`` carries the same figure; the two must agree.
 ENERGY_CLOSURE_TOLERANCE: float = 1e-6
 
+#: ``carrier.grade_family`` values (§3.4). Each decides which way C10 (the grade cascade)
+#: runs: down the heat and drying bands, up the cooling bands. ``validate_carb3_data.py``
+#: carries the same set; the two must agree.
+GRADE_FAMILIES: frozenset[str] = frozenset({"heat", "cooling", "drying"})
+
+#: The grade family of hot air in contact with the product (§3.4), and the duty family
+#: whose duties and units sit on it and nowhere else.
+DRYING_FAMILY: str = "drying"
+DRYING_DUTY_FAMILY: str = "DRY"
+
 
 class SchemaError(ValueError):
     """A table is missing, missing a required column, or carries an unknown one.
@@ -390,12 +400,90 @@ def load_reference_tables(
         for name, (required, optional) in REFERENCE_SCHEMA.items()
     }
     _resolve_abatement_host_keys(frames["unit_abatement_host"], frames["unit"], root)
+    _check_drying_carriers(
+        frames["carrier"], frames["activity_process_duty_profile"], frames["unit"],
+        frames["unit_input_output"], root,
+    )
     _check_energy_closure(frames["unit"], frames["unit_input_output"], frames["carrier"], root)
     _check_duty_scale_index(
         frames["duty_scale_index"], frames["activity_process_register"],
         paths["duty_scale_index"],
     )
     return ReferenceTables(**frames)
+
+
+def _check_drying_carriers(
+    carriers: pd.DataFrame,
+    profile: pd.DataFrame,
+    units: pd.DataFrame,
+    io: pd.DataFrame,
+    root: Path,
+) -> None:
+    """Drying is a carrier family, and the data must say so everywhere (§3.4; V34, duties
+    are services at a grade, legs e to g).
+
+    Nothing in :mod:`carb3.sets` tests ``duty_family``: C10's (the grade cascade's) family
+    test is what keeps a boiler off a spray dryer, and having no drawer is what keeps a
+    dryer's hot air out of the carrier balance. Both hold only while the data puts every
+    drying duty and every dryer's output on a ``drying`` band, and nothing draws one. This
+    refuses a reference root that does not, since ``carb3`` can be pointed at any root:
+
+    * a gradeable carrier whose ``grade_family`` is not one of :data:`GRADE_FAMILIES`;
+    * a duty row that is ``DRY`` on a carrier outside the drying family, or not ``DRY`` on
+      one inside it (leg e);
+    * a unit that is ``DRY`` without a drying ``primary_output``, or has one without being
+      ``DRY`` (leg f);
+    * a ``unit_input_output`` input row on a drying carrier (leg g).
+
+    Every offender is named in one error. Error code ``drying_carrier``, or
+    ``grade_family_unknown`` for the first.
+    """
+    gradeable = carriers[carriers["is_gradeable"].astype(bool)]
+    unknown = sorted(
+        f"{carrier_id} ({family!r})"
+        for carrier_id, family in zip(gradeable["carrier_id"], gradeable["grade_family"],
+                                      strict=True)
+        if pd.isna(family) or str(family) not in GRADE_FAMILIES
+    )
+    if unknown:
+        raise ResolutionError(
+            f"grade_family_unknown: {root}/carrier.csv: {', '.join(unknown)}; a gradeable "
+            f"carrier's grade_family is one of {', '.join(sorted(GRADE_FAMILIES))} (§3.4)"
+        )
+    drying = set(gradeable.loc[gradeable["grade_family"] == DRYING_FAMILY, "carrier_id"])
+    offenders: list[str] = []
+    for line, row in enumerate(profile.itertuples(index=False), start=2):
+        if (row.duty_family == DRYING_DUTY_FAMILY) != (row.carrier_id in drying):
+            offenders.append(
+                f"activity_process_duty_profile.csv:{line} {row.duty_family} on "
+                f"{row.carrier_id} (leg e: a duty is DRY if and only if its carrier is a "
+                "drying band)"
+            )
+    outputs = io[io["role"] == "primary_output"]
+    primary: dict[str, set[str]] = {}
+    for unit_id, carrier_id in zip(outputs["unit_id"], outputs["carrier_id"], strict=True):
+        primary.setdefault(str(unit_id), set()).add(str(carrier_id))
+    for unit_id, family in zip(units["unit_id"], units["duty_family"], strict=True):
+        made = primary.get(str(unit_id), set())
+        is_dryer = family == DRYING_DUTY_FAMILY
+        if (is_dryer and not (made and made <= drying)) or (not is_dryer and made & drying):
+            offenders.append(
+                f"unit.csv {unit_id}: duty_family {family!r}, primary output "
+                f"{', '.join(sorted(made)) or 'none'} (leg f: a unit is DRY if and only if "
+                "its primary output is a drying band)"
+            )
+    inputs = io[io["role"].isin(INPUT_ROLES) & io["carrier_id"].isin(drying)]
+    for unit_id, carrier_id, role in zip(
+        inputs["unit_id"], inputs["carrier_id"], inputs["role"], strict=True
+    ):
+        offenders.append(
+            f"unit_input_output.csv {unit_id}: {role} on {carrier_id} (leg g: hot air on "
+            "the product is drawn by no unit)"
+        )
+    if offenders:
+        raise ResolutionError(
+            f"drying_carrier: {root}: " + "; ".join(offenders) + " (§3.4; V34)"
+        )
 
 
 def _check_duty_scale_index(index: pd.DataFrame, register: pd.DataFrame, path: Path) -> None:

@@ -487,6 +487,12 @@ def test_measured_counts_match_the_plan(
     ``economiser_flue_condensing``, ``recovery_engine_exhaust`` and
     ``heat_pump_chiller_condenser``, all fully costed: 148 units, 67 admitted, and the join
     offers them at 33, 67 and 65 (activity, process) pairs: 3,773 rows. The unit and price legs are unchanged.
+    The eighth (2026-12-05, note 25) gave drying its own carriers and deleted 97 rows: 88
+    options rows offering a dryer where nothing is dried or a non-dryer where only drying is,
+    and the 9 ``dryer_steam`` rows the join now withholds, since no drying activity has an
+    eligible maker of ``heat_150_400`` (note 20 item 79): 3,676 rows. 48 of the 97 named a
+    unit the price leg drops, each for burning hydrogen, biomethane or solid biomass, none
+    of which has an import price: 1,344.
     """
     dropped = {d.unit_id for d in screen.dropped}
     unit_leg = {d.unit_id for d in screen.dropped if d.leg != "import_price"}
@@ -496,9 +502,9 @@ def test_measured_counts_match_the_plan(
     assert len(screen.admitted) == 67
 
     elig = reference.unit_eligibility
-    assert len(elig) == 3773
+    assert len(elig) == 3676
     assert int(elig["unit_id"].isin(unit_leg).sum()) == 50
-    assert int(elig["unit_id"].isin(dropped).sum()) == 1392
+    assert int(elig["unit_id"].isin(dropped).sum()) == 1344
 
 
 def test_a_drop_is_reported_once_per_failing_leg(screen: load.AdmissionScreen) -> None:
@@ -536,6 +542,75 @@ def _reference_copy(tmp_path: Path) -> Path:
     for name in _REFERENCE_FILES:
         shutil.copy(load.DEFAULT_REFERENCE_ROOT / f"{name}.csv", root / f"{name}.csv")
     return root
+
+
+# ------------------------------------------- drying is a carrier family (§3.4; V34 e to g)
+
+
+def _rewrite(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) >= 1, old
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def test_the_reference_data_puts_drying_on_its_own_carriers(
+    reference: load.ReferenceTables,
+) -> None:
+    """Note 25: the 20 drying duty rows and the 8 dryers' outputs sit on the four drying
+    bands, ranks 1 to 4, with the heat bands' labels."""
+    carrier = reference.carrier.set_index("carrier_id")
+    drying = carrier[carrier["grade_family"] == "drying"]
+    assert sorted(drying.index) == [
+        "drying_100_150", "drying_150_400", "drying_60_100", "drying_lt60",
+    ]
+    for carrier_id, row in drying.iterrows():
+        heat = carrier.loc[carrier_id.replace("drying_", "heat_")]
+        assert (row["grade_rank"], row["grade_label"]) == (heat["grade_rank"], heat["grade_label"])
+    profile = reference.activity_process_duty_profile
+    assert set(profile.loc[profile["duty_family"] == "DRY", "carrier_id"]) <= set(drying.index)
+    assert int((profile["duty_family"] == "DRY").sum()) == 20
+    io = reference.unit_input_output
+    out = io[(io["role"] == "primary_output") & io["carrier_id"].isin(drying.index)]
+    assert len(out) == 8
+
+
+def test_an_unknown_grade_family_is_refused_at_load(tmp_path: Path) -> None:
+    """Note 25 check 8: C10 (the grade cascade) reads its direction from the family, so a
+    family the code does not know would be read as heat in silence."""
+    root = _reference_copy(tmp_path)
+    _rewrite(root / "carrier.csv", ",TRUE,drying,1,<60C,", ",TRUE,humid,1,<60C,")
+    with pytest.raises(load.ResolutionError, match="grade_family_unknown.*drying_lt60"):
+        load.load_reference_tables(root)
+
+
+def test_a_drying_duty_on_a_heat_band_is_refused_at_load(tmp_path: Path) -> None:
+    """Note 25 check 8, V34 (duties are services at a grade) leg (e): on a heat band a
+    boiler would serve the spray dryer again, now that no rule in code refuses it."""
+    root = _reference_copy(tmp_path)
+    _rewrite(root / "activity_process_duty_profile.csv", "direct_heating,DRY,drying_lt60,",
+             "direct_heating,DRY,heat_lt60,")
+    with pytest.raises(load.ResolutionError, match="drying_carrier.*DRY on heat_lt60"):
+        load.load_reference_tables(root)
+
+
+def test_a_dryer_with_a_heat_band_output_is_refused_at_load(tmp_path: Path) -> None:
+    """Note 25 check 8, V34 leg (f): a dryer on a heat band would release its hot air to
+    ``dryer_steam``'s steam coil through C8 (carrier balance)."""
+    root = _reference_copy(tmp_path)
+    _rewrite(root / "unit_input_output.csv", "dryer_direct_gas,drying_150_400,",
+             "dryer_direct_gas,heat_150_400,")
+    with pytest.raises(load.ResolutionError, match="drying_carrier.*dryer_direct_gas"):
+        load.load_reference_tables(root)
+
+
+def test_a_unit_drawing_a_drying_band_is_refused_at_load(tmp_path: Path) -> None:
+    """V34 leg (g): a drying band has no drawer, which is what keeps a dryer's output out of
+    the carrier balance; a unit drawing one would get the dryers a released column."""
+    root = _reference_copy(tmp_path)
+    _rewrite(root / "unit_input_output.csv", "dryer_steam,heat_150_400,",
+             "dryer_steam,drying_150_400,")
+    with pytest.raises(load.ResolutionError, match="drying_carrier.*leg g"):
+        load.load_reference_tables(root)
 
 
 def test_abatement_hosts_are_loaded_and_every_key_resolves(
