@@ -44,7 +44,7 @@ Note on `capacity_to_activity_factor`: it is `1` for most technologies (capacity
 already in PJ/yr), but `31.54` for CHP units (capacity is in **GW**; 1 GW·yr =
 31.54 PJ). That's why the two CHP rows have large activity from small capacity.
 
-Result (31 Paper technologies with capacity > 0):
+Result (32 Paper technologies with capacity > 0):
 
 | code | output_commodity | tech_category | cap2020 | cta | avail | activity |
 |---|---|---|---:|---:|---:|---:|
@@ -64,7 +64,7 @@ Result (31 Paper technologies with capacity > 0):
 | IPROTHELC01 | IPROTH | Electricity | 5.734 | 1.00 | 0.986 | 5.655 |
 | … | | | | | | |
 
-(Plus the remaining `IPR…LPG/BIOS/STM/SPC/MOT` rows — full set has 31 rows.)
+(Plus the remaining `IPR…LPG/BIOS/STM/SPC/MOT` rows — full set has 32 rows.)
 
 ## Step 2 — `technology_input_output` sheet: the fuel recipe
 1. Open `technology_input_output` (header row 7: `technology_code`, `commodity`,

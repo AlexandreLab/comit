@@ -13,7 +13,7 @@ multiplier per period, stated for an activity or for one premise, and the most s
 scope supplies the whole series. An empty table leaves every duty flat.
 
 **It reads a third table, and note 21 §3.3 omitted it.** The duty profile carries no mass
-carrier anywhere — 430 rows, 11 ``carrier_id`` values, neither ``cement`` nor ``clinker``
+carrier anywhere — 538 rows, 15 ``carrier_id`` values, neither ``cement`` nor ``clinker``
 among them — so a mass duty cannot come from it. §3.1.2 already says where it comes from:
 "Where the ``carrier_id`` is a product with ``may_export`` true, the row is the premise's
 duty on that product under D5 — a cement works' 1.13 Mt/yr of cement is what C1 makes it
@@ -523,7 +523,7 @@ def derive_duties(
     is fixed by C8 (carrier balance) instead, so it yields no duty here.
 
     **A product duty is a mass, and it comes from ``premise_throughput`` (§3.1.2).** The
-    duty profile carries no mass carrier at all — its 430 rows name 11 carriers and neither
+    duty profile carries no mass carrier at all — its 538 rows name 15 carriers and neither
     ``cement`` nor ``clinker`` is among them — so a process that makes a substance has its
     magnitude nowhere else. §3.1.2 settles it: "Where the ``carrier_id`` is a product with
     ``may_export`` true, the row is the premise's duty on that product under D5 — a cement

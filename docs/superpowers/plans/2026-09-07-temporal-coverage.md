@@ -1,5 +1,7 @@
 # Temporal Coverage Implementation Plan
 
+> **Status (2026-12-05):** Built 2026-09-07 for T20 (several years of history, one base year), T21 (process list as at a year) and T22 (register the work); the delivery table marks all three Done. T23 (complete §5) is Partial and T24 (declared forward process switch) is Not started; the text below still says T23 is "registered unstarted", which was true on 2026-09-07. Entities, counts and the statement that `pandas` is not installed are as at 2026-09-07: `premise_process_vintage` was later merged into `premise_process_unit` (commit 3298da0), and `carb3/` now has a uv environment with pandas.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let the CaRB3 site energy system hold several years of measured history for a premise, and record when that premise's processes actually changed, without either one leaking into the annual LP.

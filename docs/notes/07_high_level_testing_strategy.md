@@ -1,5 +1,7 @@
 # A high-level testing strategy for COMIT
 
+> **Status (2026-12-05):** Proposal, not built: none of the four layers (invariants, snapshots, metamorphic, hedgehog) exists; the existing `tests/testthat/` suite described in section 1 is unchanged, and the CLI and `COMIT_RUN_SLOW_TESTS` gate it relies on are still only in `docs/superpowers/plans/2026-08-04-comit-headless-integration.md`.
+
 **Question this note answers:** how do we validate that the *model as a whole* behaves as expected — not that every function is individually correct, but that the overall approach (read inputs → build constraints → optimise → produce tables) gives answers we can trust? And what is the R equivalent of Python's Hypothesis for this kind of testing?
 
 ---

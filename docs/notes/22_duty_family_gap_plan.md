@@ -1,6 +1,8 @@
 # Duty families and processes — the plan to fill the gaps
 
-*Written 2026-09-24. A plan, not the work: nothing in `docs/notes/data/` changes here.
+> **Status (2026-12-05):** Built 2026-09-25 to 2026-09-26, all ten tasks done (section 8); two unservable duties remain (the two coke-oven processes, `docs/notes/data/build/unservable_duties.csv`). Section 1 below is the audit as it stood on 2026-09-24; the tables it quotes have grown since.
+
+*Written 2026-09-24 as a plan, not the work (the data changes it describes were then made, 2026-09-25 and 2026-09-26; see the status block below).
 Answers the data side of [note 20](20_reference_data_open_questions.md) items 60 and 61, whose
 specification side landed the same day in the live
 [implementation spec](../specs/2026-08-28-carb3-site-energy-system-implementation.md).*
@@ -41,7 +43,7 @@ more rows are no longer counted because they classify a chemistry node that make
 per grade family — has to land before any cooling carrier is added, or `make data-check`
 goes red on the first row. The new service carrier for non-motive electric end uses
 (lighting, instruments, welding, fab tools), `electric_service`, was accepted on 2026-09-24
-and is applied; three `OTH` rows remain for Task 5.
+and is applied; Task 5 was done within Task 10 (see Task 5's status).
 
 ---
 
@@ -58,7 +60,7 @@ reaches the duty's rank. A unit with no coefficients serves nothing.
 
 | Table | Rows | What matters here |
 |---|---|---|
-| `activity_process_duty_profile.csv` | 427 | 9 families in use: `MOT` 243, `SPC` 48, `HTH` 27, `LTH` 24, `STM` 22, `REF` 17, `DRY` 17, `OTH` 15, `PHEAT` 14. No `EN`, `NEUOTH` or `HRS` row |
+| `activity_process_duty_profile.csv` | 427 (as at 2026-09-24; now 538: `MOT` 243, `REF` 72, `OTH` 68, `SPC` 48, `HTH` 27, `LTH` 24, `STM` 22, `DRY` 20, `PHEAT` 14, after the spray-dryer split and the `site_services` split, note 20 items 71 and 72) | 9 families in use: `MOT` 243, `SPC` 48, `HTH` 27, `LTH` 24, `STM` 22, `REF` 17, `DRY` 17, `OTH` 15, `PHEAT` 14. No `EN`, `NEUOTH` or `HRS` row |
 | `activity_process_register.csv` | 376 | Every register key has at least one duty row |
 | `carrier.csv` | 44 | 6 gradeable carriers, all heat; `cooling` is one ungraded `intermediate` row |
 | `unit.csv` | 137 | 52 units have a `grade_out`, none above 5; 41 cannot be fully costed (note 20 item 49) |
@@ -260,7 +262,7 @@ cannot reject an `EN` duty row without also rejecting the ten units. Task 1 spli
 in `cooling_0_15` (chilled water, no freezer store), so the chiller keeps its COP of 3.00 and
 no figure moved. The example, the cement example's prose and note 19 now name the graded
 carrier, C10 (the grade cascade) by its new name, and five gradeable carriers where they said
-four. The table below is kept as the record of what was touched. Changing the carrier id is a
+four. The table below is kept as the record of what was touched (its line numbers are as at 2026-09-24, before the examples were rewritten, so they no longer point at the same text). Changing the carrier id is a
 label change; choosing a band for a freezer store is not, because it questions the COP the
 example computes from. **Originally none of these was edited in this plan's first pass.** Each is listed so that Task 8 can apply them in one sweep, by one
 agent owning each file, as CLAUDE.md requires for anything that feeds derived figures.
@@ -277,7 +279,7 @@ agent owning each file, as CLAUDE.md requires for anything that feeds derived fi
 | same | 1810 | closed point 5 names `cooling` | no |
 | `docs/specs/2026-08-28-carb3-site-energy-system-worked-example-cement.md` | 355–357, 1734 | prose: `REF` maps to `cooling` | no |
 | `docs/notes/19_worked_example_data_flow.md` | 244, 279, 286 | carrier node list; chiller at COP 3.00; the `REF` duty | follows the food-and-drink example |
-| `carb3/src/carb3/sets.py` | 97–104 | `eligible_units` docstring: admits a unit "whose `grade_out` is at or above the duty's `grade_rank`" | no numbers; the rule is heat-only and must read $\hat g$ (§5.1) once cooling carriers exist |
+| `carb3/src/carb3/sets.py` | 97–104 (as at 2026-09-24; the docstring has since moved and been rewritten for three families) | `eligible_units` docstring: admits a unit "whose `grade_out` is at or above the duty's `grade_rank`" | no numbers; the rule is heat-only and must read $\hat g$ (§5.1) once cooling carriers exist |
 
 The `carb3` package's sources and tests mention `cooling` nowhere else, so the running slice
 is untouched until the data changes.
@@ -324,7 +326,7 @@ Six lanes: **validator** (`validate_carb3_data.py` and `check_units.py`), **carr
 ```
   Task 1 validator ──▶ Task 2 carriers ──┬──▶ Task 3 REF bands ──┐
                                          └──▶ Task 4 cooling units┴──▶ Task 8 examples
-  Task 5 OTH rows (electric_service done; three rows left)
+  Task 5 OTH rows (done within Task 10)
   Task 6 grade_out repairs      (independent)
   Task 7 coverage report        (after Task 1)
   Task 9 carb3 direction        (after Task 2)
@@ -360,7 +362,8 @@ Six lanes: **validator** (`validate_carb3_data.py` and `check_units.py`), **carr
 - **Status:** **done 2026-09-25.** `carrier.csv` has `grade_family` after `is_gradeable`
   (heat on six rows, cooling on three, blank on the rest) and rows `cooling_lt0`,
   `cooling_0_15`, `cooling_gt15` at ranks 1–3, provenance citing §3.4; 48 carriers. The
-  ungraded `cooling` row stays, its provenance saying it retires after Tasks 3 and 4. The
+  ungraded `cooling` row stayed at the time, its provenance saying it retires after Tasks 3 and 4; it
+  has since been removed from `carrier.csv`. The
   `grade_family` check is blocking and passes; `carb3`'s carrier schema and the validator's
   column list carry the column; `README_spec_tables.md` covers both band sets. `make check`
   green, 180 `carb3` tests.
@@ -419,9 +422,9 @@ Six lanes: **validator** (`validate_carb3_data.py` and `check_units.py`), **carr
   refrigerant penalty. All three chillers carry `reject` rows to `heat_lt60` (1 + 1/COP, a
   first-law balance), and the reject-draw advisory at `REF` processes fell from 11 to 0.
   `grade_out` 2 on both chillers and their move to `cooling_0_15` landed with Task 3; the
-  `spinning_hvac` and `alkylation` eligibility gaps close in Task 10's rebuild. **Not added,
+  `spinning_hvac` and `alkylation` eligibility gaps close in Task 10's rebuild. **Not added in this pass,
   and recorded as gaps:** an absorption chiller, a cooling tower and a dry cooler — no source
-  for their cost or coefficient was found in this pass. No duty sits on `cooling_gt15`, so
+  for their cost or coefficient was found in this pass. (A cooling tower, `cooling_tower_wet`, was added in the second round, 2026-09-26; the absorption chiller and the dry cooler remain gaps.) No duty sits on `cooling_gt15`, so
   their absence leaves no row unservable.
 - **Lane:** units.
 - **Goal:** each cooling band has at least one costed unit, and every `REF` duty has one
@@ -448,11 +451,10 @@ Six lanes: **validator** (`validate_carb3_data.py` and `check_units.py`), **carr
   rule refuses the move; it went to `electric_service`, as Workshop `other_process` did on the
   same source (the fan share is note 20 item 63). The three `OTH` rows on `motive_power` are
   served by `motor_elec` since the rebuild. **Row 5, Mineral Production - Gas
-  `power_generation`, is not deleted**: a duty row cannot go while its register row stays
+  `power_generation`, was not deleted in this round (it left the register in the second round, 2026-09-26, note 20 item 37, which supersedes the rest of this entry)**: a duty row cannot go while its register row stays
   (`make data-check` requires every register process to carry one), and deleting the register
   row cascades into the energy profile's gas shares, the load shape, the crosswalk and the
-  options — a decision for note 20 item 37, not a data fix. V34 (a) therefore stays advisory,
-  at 1 row.
+  options — a decision for note 20 item 37, not a data fix. V34 (a) (no duty on a fuel) then stayed advisory, at 1 row; it is blocking at 0 after the second round.
 - **Lane:** duties, with a specification edit to §3.4 if the decision is yes.
 - **Goal:** no duty row sits on a fuel.
 - **Inputs:** §2 of this note; note 20 items 8, 37 and 1a.
@@ -605,7 +607,7 @@ agree again.
     coke ovens, the two cutting processes — plus the three `OTH` rows on `motive_power` at
     gas-only processes, whose default `generic_process_gas` has no coefficients and no
     gas-fired motive unit exists to replace it (note 20 item 65).
-  - Counts in `CLAUDE.md` and `carb3/tests/test_load.py` re-measured: 138 units, 3,207
+  - Counts in `CLAUDE.md` and `carb3/tests/test_load.py` re-measured (a dated snapshot; the totals quoted later in this log are later snapshots, and the current ones are 148 units and 3,676 eligibility rows): 138 units, 3,207
     eligibility rows, 50 reaching an uncostable unit, 1,378 including the unpriced-fuel leg,
     58 units admitted.
   - **After the PR #64 decisions (2026-09-25): 25 unservable.** `kiln_ht_gas` serves 11 of
@@ -671,7 +673,7 @@ agree again.
 - **The heat band set and its placement rule** remain note 20 items 23 and 27. §3.4 now
   states the rule the reference build used; confirming or reversing it moves the cooling rule
   with it.
-- **`electric_service`** was accepted on 2026-09-24 and is applied (§2); rows 4, 5 and 10 remain.
+- **`electric_service`** was accepted on 2026-09-24 and is applied (§2); rows 4 and 10 were done within Task 10 and row 5 left the register in the second round (Task 5's status).
 - **Compressed air** stays under `motive_power`, as §3.4 defers it.
 - **Refrigerant emissions** — HFC leakage, which is what separates the two chillers in COMIT —
   are outside the carrier set and outside this plan.

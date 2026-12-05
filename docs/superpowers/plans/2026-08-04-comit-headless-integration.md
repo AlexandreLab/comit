@@ -1,5 +1,7 @@
 # COMIT Headless Integration Implementation Plan
 
+> **Status (2026-12-05):** Proposal, not built: none of Tasks 0 to 8 was started and none of the files it creates exists. Superseded by the decision of 2026-09-08 that the CaRB3 build is in Python for everything and nothing in `R/` is wrapped ([note 17](../../notes/17_mvp_what_it_does.md)). Task 0's defect is still open: `standard_data_read()` in `R/comit_solver.R` points at `comit_input_1_4_0_public.xlsx`, a name that no longer exists (the file is `comit_input_1_4_0_public_updated.xlsx`). Task 8 would create `docs/notes/07_integration_guide.md`, but number 07 is taken by `07_high_level_testing_strategy.md`; use the next free number if the plan is ever run.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the COMIT R model callable without Excel or Shiny — a pure `run_comit()` entry point, a format-neutral (parquet) input/output contract with validation, a CLI, and a Docker container — so Python models and cloud pipelines can drive it.

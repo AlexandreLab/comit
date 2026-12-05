@@ -5,14 +5,14 @@ year in ``premise_process_unit`` and the unit's ``lifetime``, and on nothing the
 decides. Computing it ahead of the LP keeps C4 (incumbent ageing) a bound rather than a
 recursion.
 
-**This is mechanism, not driver** (§4.3). C4, e_{u,t}, this function and
+**This is mechanism, not driver** (note 21 §4.3). C4, e_{u,t}, this function and
 ``premise_process_unit`` change no number in the slice — C2 is an inequality and C1 is an
-equality, so nothing compels an incumbent to run, and §4.2's carbon term makes the model
+equality, so nothing compels an incumbent to run, and note 21 §4.2's carbon term makes the model
 abandon it at the first buildable period whatever its age. They are built because ``MF-43``
 is a Must at M2. The test asserts **the decay itself**, that surviving capacity falls as
 η_{u,t} says, not that a build waits for it.
 
-Lifetimes convert against **actual years remaining**, never against a uniform Δ (§6.4).
+Lifetimes convert against **actual years remaining**, never against a uniform Δ (note 21 §6.4).
 
 **Which evidence tier this is, and why it is the only one reachable here.** The archived
 baseline §5.3.1 gives the survival function three tiers: tier 1 ``process_known``, a point
