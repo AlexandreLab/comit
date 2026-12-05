@@ -1,21 +1,50 @@
 """Shared fixtures for the carb3 tests.
 
-Scaffolding stage: these tests assert that the five modules named in plan §5.1 exist and
-expose the signatures T2-T8 will fill in. They deliberately do not exercise behaviour —
-every public function still raises ``NotImplementedError``.
+``MODULE_NAMES`` is the package's module list, and ``assert_signature`` pins the public
+signatures the modules expose to each other.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import inspect
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-#: The five modules of plan §5.1. The review reduced seven to five; a sixth is a plan change.
-MODULE_NAMES: tuple[str, ...] = ("load", "sets", "survival", "build", "ledger")
+#: Every model module, in the order a premise passes through them (see the package
+#: docstring). Plan §5.1 first fixed the package at five files; the cap was lifted on
+#: 2026-12-05 so each module could hold one subject. The list is still a guard: a new module
+#: has to be added here, with its place in the order, before ``test_no_unlisted_module`` passes.
+MODULE_NAMES: tuple[str, ...] = (
+    # vocabulary and reading
+    "schema",
+    "cells",
+    "load",
+    "lookups",
+    # the model sets
+    "survival",
+    "duties",
+    "eligibility",
+    "export",
+    "sets",
+    "diagnose",
+    # the model as data
+    "parameters",
+    "balance",
+    "capture",
+    "inputs",
+    "screen",
+    # the LP and its answer
+    "variables",
+    "cap_tracing",
+    "build",
+    "solve",
+    "ledger",
+)
 
 
 @pytest.fixture(scope="session")
@@ -56,3 +85,18 @@ def assert_not_implemented() -> Callable[[Callable[..., object]], None]:
             func()
 
     return _assert
+
+
+@pytest.fixture(scope="session")
+def validator(repo_root: Path) -> ModuleType:
+    """``docs/notes/examples/validate_carb3_data.py``, loaded by path.
+
+    The validator is stdlib-only and runs outside the carb3 environment, so it is not an
+    importable package and carb3 cannot import it either.
+    """
+    path = repo_root / "docs" / "notes" / "examples" / "validate_carb3_data.py"
+    spec = importlib.util.spec_from_file_location("validate_carb3_data", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module

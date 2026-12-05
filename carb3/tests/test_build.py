@@ -18,9 +18,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from carb3 import build, survival
+from carb3 import balance, build, cap_tracing, parameters, solve, survival
+from carb3 import screen as screen_module
+from carb3.screen import screen_premise
 from carb3.load import ReferenceTables
-from carb3.sets import Duty, EligibilityDrop, ExportWindow, ModelSets, released_supply
+from carb3.duties import Duty
+from carb3.eligibility import EligibilityDrop
+from carb3.export import ExportWindow
+from carb3.sets import ModelSets, released_supply
 
 # The real period vector (§6.4): a 4-year first gap and 5-year gaps thereafter.
 REFERENCE_YEARS: tuple[int, ...] = (2021, 2025, 2030, 2035, 2040, 2045, 2050)
@@ -57,7 +62,7 @@ DUTY_KEY = ("mvp-minimal", "steam_hot_water", "heat_60_100")
 class _Duty(Duty):
     """``Duty`` with ``key`` implemented.
 
-    ``carb3.sets.Duty.key`` still raises ``NotImplementedError`` — it is owed by T5, in
+    ``carb3.duties.Duty.key`` still raises ``NotImplementedError`` — it is owed by T5, in
     another lane's file — so the fixture supplies the documented value, the
     ``(premise_id, process_id, carrier_id)`` triple ``DutyKey`` names.
     """
@@ -348,8 +353,8 @@ def _incumbent(unit_id: str = "boiler_lt_gas", *, capacity: float = 2.0, year: i
     )
 
 
-def _axis() -> build.PeriodAxis:
-    return build.period_axis(PERIODS, DISCOUNT_RATE)
+def _axis() -> parameters.PeriodAxis:
+    return parameters.period_axis(PERIODS, DISCOUNT_RATE)
 
 
 def _solved(**kwargs):
@@ -362,7 +367,7 @@ def _solved(**kwargs):
     if surviving is None:
         surviving = survival.surviving_capacity(_incumbent(), reference.unit, PERIODS)
     model = build.build_model(sets, surviving, _axis(), reference)
-    return model, build.solve(model)
+    return model, solve.solve(model)
 
 
 def _annuity(rate: float, lifetime: int) -> float:
@@ -376,7 +381,7 @@ def _annuity(rate: float, lifetime: int) -> float:
 
 def test_solver_settings_match_the_cement_fixture() -> None:
     """Cement worked example §12: HiGHS, presolve on, single-threaded."""
-    settings = build.SolverSettings()
+    settings = solve.SolverSettings()
     assert settings.solver == "highs"
     assert settings.presolve == "on"
     assert settings.threads == 1
@@ -384,21 +389,21 @@ def test_solver_settings_match_the_cement_fixture() -> None:
 
 def test_period_axis_is_a_vector_not_a_formula() -> None:
     """Plan §6.4: spans and delta_t are derived per period, not from a uniform delta."""
-    fields = {f.name for f in dataclasses.fields(build.PeriodAxis)}
+    fields = {f.name for f in dataclasses.fields(parameters.PeriodAxis)}
     assert fields == {"years", "spans", "discount_factors"}
 
 
 def test_solve_result_reports_status_and_size() -> None:
     """Plan §5.2 and §5.3: a non-optimal status is reported, and the counts are printed."""
-    fields = {f.name for f in dataclasses.fields(build.SolveResult)}
+    fields = {f.name for f in dataclasses.fields(solve.SolveResult)}
     assert {"status", "termination_condition", "objective"} <= fields
     assert {"n_variables", "n_constraints", "wall_clock_seconds"} <= fields
 
 
 def test_signatures(assert_signature) -> None:
-    assert_signature(build, "period_axis", ("years", "discount_rate"))
+    assert_signature(parameters, "period_axis", ("years", "discount_rate"))
     assert_signature(
-        build, "lifetime_in_periods", ("axis", "lifetime_years", "built_at")
+        parameters, "lifetime_in_periods", ("axis", "lifetime_years", "built_at")
     )
     # ``tariff_override`` is the fifth: a scenario knob for the CO₂ transport-and-storage
     # tariff sensitivity, defaulted so every existing caller is unchanged.
@@ -407,9 +412,9 @@ def test_signatures(assert_signature) -> None:
         "build_model",
         ("sets", "surviving", "axis", "reference", "tariff_override"),
     )
-    assert_signature(build, "screen_premise", ("sets", "reference", "incumbents"))
-    assert_signature(build, "solve", ("model", "settings"))
-    assert_signature(build, "check_constraint_rows", ("model", "result", "tolerance"))
+    assert_signature(screen_module, "screen_premise", ("sets", "reference", "incumbents"))
+    assert_signature(solve, "solve", ("model", "settings"))
+    assert_signature(solve, "check_constraint_rows", ("model", "result", "tolerance"))
 
 
 # --------------------------------------------------------------------------------------
@@ -419,7 +424,7 @@ def test_signatures(assert_signature) -> None:
 
 def test_period_axis_carries_the_four_year_first_gap() -> None:
     """§5.1: Δ_t = (4, 5, 5, 5, 5, 5, 5) on the reference vector, and Δ_N = Δ_{N-1}."""
-    axis = build.period_axis(REFERENCE_YEARS, DISCOUNT_RATE)
+    axis = parameters.period_axis(REFERENCE_YEARS, DISCOUNT_RATE)
     assert axis.years == REFERENCE_YEARS
     assert axis.spans == (4, 5, 5, 5, 5, 5, 5)
 
@@ -430,7 +435,7 @@ def test_delta_t_aggregates_over_the_period_own_span() -> None:
     Giving the start period five years instead of the four it spans overstates its whole
     cost by a quarter, which is why the first factor is a four-term sum.
     """
-    axis = build.period_axis(REFERENCE_YEARS, DISCOUNT_RATE)
+    axis = parameters.period_axis(REFERENCE_YEARS, DISCOUNT_RATE)
     expected_first = sum(1.035**-offset for offset in range(4))
     expected_second = sum(1.035 ** -(2025 - 2021 + offset) for offset in range(5))
     assert axis.discount_factors[0] == pytest.approx(expected_first)
@@ -441,33 +446,33 @@ def test_delta_t_aggregates_over_the_period_own_span() -> None:
 
 def test_period_axis_refuses_a_vector_that_is_not_increasing() -> None:
     with pytest.raises(ValueError, match="strictly increasing"):
-        build.period_axis((2021, 2021, 2030), DISCOUNT_RATE)
+        parameters.period_axis((2021, 2021, 2030), DISCOUNT_RATE)
     with pytest.raises(ValueError, match="empty"):
-        build.period_axis((), DISCOUNT_RATE)
+        parameters.period_axis((), DISCOUNT_RATE)
 
 
 def test_lifetime_is_converted_against_actual_years_not_periods() -> None:
     """**Critical path.** A 25-year life read as 25 periods is a 125-year asset (§10)."""
-    axis = build.period_axis(REFERENCE_YEARS, DISCOUNT_RATE)
+    axis = parameters.period_axis(REFERENCE_YEARS, DISCOUNT_RATE)
     # §5.1: on the reference vector a 25-year life built in 2021 covers six periods and the
     # same life built in 2025 covers five.
-    assert build.lifetime_in_periods(axis, 25, 2021) == 6
-    assert build.lifetime_in_periods(axis, 25, 2025) == 5
-    assert build.lifetime_in_periods(axis, 25, 2021) != 25
+    assert parameters.lifetime_in_periods(axis, 25, 2021) == 6
+    assert parameters.lifetime_in_periods(axis, 25, 2025) == 5
+    assert parameters.lifetime_in_periods(axis, 25, 2021) != 25
     # A 20-year life built in 2035 runs to 2054, so it stands in 2035, 2040, 2045 and 2050.
-    assert build.lifetime_in_periods(axis, 20, 2035) == 4
+    assert parameters.lifetime_in_periods(axis, 20, 2035) == 4
     # A 10-year life built in 2035 is gone by 2045: 2035 and 2040 only.
-    assert build.lifetime_in_periods(axis, 10, 2035) == 2
+    assert parameters.lifetime_in_periods(axis, 10, 2035) == 2
     # A life shorter than the first gap still covers the period it was built in.
-    assert build.lifetime_in_periods(axis, 3, 2021) == 1
+    assert parameters.lifetime_in_periods(axis, 3, 2021) == 1
     with pytest.raises(ValueError, match="positive"):
-        build.lifetime_in_periods(axis, 0, 2021)
+        parameters.lifetime_in_periods(axis, 0, 2021)
 
 
 def test_build_model_refuses_an_axis_that_disagrees_with_the_sets() -> None:
     reference = _reference()
     surviving = survival.surviving_capacity(_incumbent(), reference.unit, PERIODS)
-    other = build.period_axis((2021, 2025, 2030, 2035), DISCOUNT_RATE)
+    other = parameters.period_axis((2021, 2025, 2030, 2035), DISCOUNT_RATE)
     with pytest.raises(ValueError, match="does not match"):
         build.build_model(_sets(), surviving, other, reference)
 
@@ -576,7 +581,7 @@ def test_c4_pins_surviving_capacity_to_the_d11_parameter() -> None:
         _incumbent(capacity=2.0, year=2010), reference.unit, PERIODS
     )
     model = build.build_model(_sets(), surviving, _axis(), reference)
-    result = build.solve(model)
+    result = solve.solve(model)
     assert result.termination_condition == "optimal"
     standing = model.variables["e"].solution.to_pandas()
     for year in PERIODS:
@@ -744,7 +749,7 @@ def test_one_duty_one_unit_costs_duty_times_coefficient_times_price() -> None:
         min_duty={},
     )
     model = build.build_model(sets, pd.DataFrame(), _axis(), reference)
-    result = build.solve(model)
+    result = solve.solve(model)
     assert result.termination_condition == "optimal"
     axis = _axis()
     capacity = 1.0 / HEAT_PUMP_AVAILABILITY
@@ -793,7 +798,7 @@ def test_carbon_is_charged_on_disposal_not_on_fuel() -> None:
 def test_a_non_optimal_status_is_reported_not_raised() -> None:
     """**Critical path.** §5.2: infeasibility is an expected outcome, not an error."""
     result = _solved(heat_lt60_disposable=False)[1]
-    assert isinstance(result, build.SolveResult)
+    assert isinstance(result, solve.SolveResult)
     assert result.termination_condition != "optimal"
     assert result.objective is None
     assert result.solution is None
@@ -807,7 +812,7 @@ def test_c8_closes_at_every_carrier_node_in_every_period() -> None:
     that does not balance is caught independently of what the solver reported."""
     model, result = _solved()
     assert result.termination_condition == "optimal"
-    violations = build.check_constraint_rows(model, result)
+    violations = solve.check_constraint_rows(model, result)
     assert violations == ()
     # And the check really does look at every C8 node.
     c8_rows = sum(
@@ -826,7 +831,7 @@ def test_the_row_check_catches_a_solution_that_does_not_close() -> None:
     # Perturb the solved model's variable solutions: the matrix check reads them back
     # through ``model.matrices.sol``, so moving one import breaks its carrier node.
     model.variables["m"].solution.loc[{"carrier": "natural_gas"}] += 1.0
-    violations = build.check_constraint_rows(model, tampered)
+    violations = solve.check_constraint_rows(model, tampered)
     assert violations
     assert any(violation.constraint == "C8_natural_gas" for violation in violations)
     assert all(isinstance(violation.residual, float) for violation in violations)
@@ -834,7 +839,7 @@ def test_the_row_check_catches_a_solution_that_does_not_close() -> None:
 
 def test_the_row_check_refuses_an_unsolved_result() -> None:
     model, _ = _solved()
-    unsolved = build.SolveResult(
+    unsolved = solve.SolveResult(
         status="warning",
         termination_condition="infeasible",
         objective=None,
@@ -844,7 +849,7 @@ def test_the_row_check_refuses_an_unsolved_result() -> None:
         wall_clock_seconds=0.0,
     )
     with pytest.raises(ValueError, match="needs a solved model"):
-        build.check_constraint_rows(model, unsolved)
+        solve.check_constraint_rows(model, unsolved)
 
 
 def test_problem_size_is_within_the_band_derived_from_the_set_sizes() -> None:
@@ -950,7 +955,7 @@ def test_the_axis_and_the_objective_must_read_one_discount_rate() -> None:
     rates would discount the pathway at one and price capital at the other, silently."""
     reference = _reference()
     surviving = survival.surviving_capacity(_incumbent(), reference.unit, PERIODS)
-    wrong = build.period_axis(PERIODS, 0.10)
+    wrong = parameters.period_axis(PERIODS, 0.10)
     with pytest.raises(ValueError, match="different rate"):
         build.build_model(_sets(), surviving, wrong, reference)
 
@@ -1068,7 +1073,7 @@ def test_a_declared_process_co2_row_is_vented_rather_than_making_the_premise_inf
         PERIODS,
     )
     model = build.build_model(sets, surviving, _axis(), reference)
-    result = build.solve(model)
+    result = solve.solve(model)
     assert result.termination_condition == "optimal"
     vented = model.variables["d"].solution.to_pandas()
     assert vented.loc["co2_process", 2021] == pytest.approx(process_co2)
@@ -1076,7 +1081,7 @@ def test_a_declared_process_co2_row_is_vented_rather_than_making_the_premise_inf
     assert vented.loc["co2_fuel_fossil", 2021] == pytest.approx(
         3.5 * EF_NATURAL_GAS[2021] * (1 - 0.0115)
     )
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 # --------------------------------------------------------------------------------------
@@ -1153,7 +1158,7 @@ ALL_SCREEN_UNITS = frozenset({"boiler_lt_gas", "heat_pump_lt_air", *_SCREEN_UNIT
 
 
 def test_screen_premise_drops_a_unit_whose_fuel_is_neither_imported_nor_made() -> None:
-    _, drops = build.screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
+    _, drops = screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
     by_unit = {drop.unit_id: drop for drop in drops}
     assert by_unit["coke_oven"].leg == "unreachable_input"
     assert "coke_feed" in by_unit["coke_oven"].detail
@@ -1162,7 +1167,7 @@ def test_screen_premise_drops_a_unit_whose_fuel_is_neither_imported_nor_made() -
 
 def test_screen_premise_repeats_until_a_stranded_consumer_is_dropped_too() -> None:
     """``furnace_chp`` is fed until its only producer goes, so it falls on the second round."""
-    _, drops = build.screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
+    _, drops = screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
     assert [drop.unit_id for drop in drops] == ["coke_oven", "furnace_chp"]
     assert "furnace_gas" in drops[1].detail
     assert "coke_oven" in drops[1].detail
@@ -1170,12 +1175,12 @@ def test_screen_premise_repeats_until_a_stranded_consumer_is_dropped_too() -> No
 
 def test_screen_premise_counts_a_reject_row_as_made_on_site() -> None:
     """``heat_lt60`` cannot be imported; the boiler's ``reject`` row is its source."""
-    sets, drops = build.screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
+    sets, drops = screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
     assert "reject_pump" in sets.units
     assert "reject_pump" not in {drop.unit_id for drop in drops}
 
     without_boiler = ALL_SCREEN_UNITS - {"boiler_lt_gas"}
-    _, drops = build.screen_premise(_screen_sets(without_boiler), _screen_reference())
+    _, drops = screen_premise(_screen_sets(without_boiler), _screen_reference())
     assert "reject_pump" in {drop.unit_id for drop in drops}
 
 
@@ -1183,19 +1188,19 @@ def test_screen_premise_counts_a_duty_carrier_as_made_on_site() -> None:
     """A duty's output is settled by C1 (duty satisfaction) and never reaches C8 (carrier
     balance), so C8 alone would call ``heat_60_100`` unsourced. It is made here, and a unit
     drawing it must not be dropped for a reason that is false."""
-    sets, drops = build.screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
+    sets, drops = screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
     assert "lift_pump" in sets.units
     assert "lift_pump" not in {drop.unit_id for drop in drops}
 
 
 def test_screen_premise_never_drops_for_an_importable_carrier() -> None:
-    sets, drops = build.screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
+    sets, drops = screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
     assert "bottled_burner" in sets.units
     assert "bottled_burner" not in {drop.unit_id for drop in drops}
 
 
 def test_screen_premise_removes_a_dropped_unit_from_every_set_and_bound() -> None:
-    sets, _ = build.screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
+    sets, _ = screen_premise(_screen_sets(ALL_SCREEN_UNITS), _screen_reference())
     gone = {"coke_oven", "furnace_chp"}
     assert not gone & sets.units
     assert all(not gone & units for units in sets.eligible.values())
@@ -1211,14 +1216,14 @@ def test_screen_premise_removes_a_supply_entry_it_empties() -> None:
         _screen_sets(ALL_SCREEN_UNITS),
         supply={"furnace_gas": frozenset({"furnace_chp"}), "heat_lt60": frozenset({"boiler_lt_gas"})},
     )
-    screened, _ = build.screen_premise(sets, _screen_reference())
+    screened, _ = screen_premise(sets, _screen_reference())
     assert screened.supply == {"heat_lt60": frozenset({"boiler_lt_gas"})}
 
 
 def test_screen_premise_never_counts_a_unit_as_its_own_source() -> None:
     """``lift_pump`` draws ``heat_60_100`` and makes it. Alone, nothing else makes it, and
     C8 (carrier balance) would pin the pump at zero, so it is dropped."""
-    _, drops = build.screen_premise(_screen_sets(frozenset({"lift_pump"})), _screen_reference())
+    _, drops = screen_premise(_screen_sets(frozenset({"lift_pump"})), _screen_reference())
     assert [drop.unit_id for drop in drops] == ["lift_pump"]
     assert "a unit cannot feed itself" in drops[0].detail
 
@@ -1227,7 +1232,7 @@ def test_screen_premise_never_drops_an_incumbent() -> None:
     """The site pays an incumbent's fixed opex whether it runs or not, so dropping one would
     lower the objective by a real cost. It stays, held at zero by C8."""
     units = frozenset({"boiler_lt_gas", "coke_oven"})
-    sets, drops = build.screen_premise(
+    sets, drops = screen_premise(
         _screen_sets(units), _screen_reference(), incumbents={"coke_oven"}
     )
     assert drops == ()
@@ -1244,7 +1249,7 @@ def _fired_screen_reference() -> ReferenceTables:
         [
             {"unit_id": "scrubber", "carrier_id": "heat_60_100", "coefficient": 1.0,
              "role": "primary_output"},
-            {"unit_id": "scrubber", "carrier_id": build.FOSSIL_FUEL_CO2, "coefficient": -0.9,
+            {"unit_id": "scrubber", "carrier_id": balance.FOSSIL_FUEL_CO2, "coefficient": -0.9,
              "role": "emission_input"},
         ]
     )
@@ -1259,7 +1264,7 @@ def test_screen_premise_drops_a_unit_whose_fuel_has_no_emission_factor() -> None
     """A6 would refuse ``furnace_gas`` for want of an ``ef_`` series; the screen reads only
     signs, so the unit it strands is dropped instead of stopping the run."""
     units = frozenset({"heat_pump_lt_air", "furnace_chp"})
-    sets, drops = build.screen_premise(_screen_sets(units), _fired_screen_reference())
+    sets, drops = screen_premise(_screen_sets(units), _fired_screen_reference())
     assert [drop.unit_id for drop in drops] == ["furnace_chp"]
     assert "furnace_chp" not in sets.units
 
@@ -1267,14 +1272,14 @@ def test_screen_premise_drops_a_unit_whose_fuel_has_no_emission_factor() -> None
 def test_screen_premise_names_a_dropped_producer_of_derived_co2() -> None:
     """``scrubber``'s only CO₂ source is the A6 row of ``furnace_chp``, which falls first."""
     units = frozenset({"heat_pump_lt_air", "furnace_chp", "scrubber"})
-    _, drops = build.screen_premise(_screen_sets(units), _fired_screen_reference())
+    _, drops = screen_premise(_screen_sets(units), _fired_screen_reference())
     assert [drop.unit_id for drop in drops] == ["furnace_chp", "scrubber"]
     assert "its only producer here, furnace_chp, was dropped" in drops[1].detail
 
 
 def test_screen_premise_leaves_a_clean_premise_untouched() -> None:
     sets = _sets()
-    screened, drops = build.screen_premise(sets, _reference())
+    screened, drops = screen_premise(sets, _reference())
     assert drops == ()
     assert screened == sets
 
@@ -1283,9 +1288,9 @@ def test_a_duty_the_screen_empties_is_reported_not_raised() -> None:
     """The screen must hand an emptied duty to ``diagnose_unservable_duties``, which reports
     it, rather than reach ``_dispatch_pairs``, which raises on it."""
     from carb3.load import AdmissionScreen
-    from carb3.sets import diagnose_unservable_duties
+    from carb3.diagnose import diagnose_unservable_duties
 
-    sets, drops = build.screen_premise(
+    sets, drops = screen_premise(
         _screen_sets(frozenset({"coke_oven"})), _screen_reference()
     )
     assert [drop.unit_id for drop in drops] == ["coke_oven"]
@@ -1383,7 +1388,7 @@ def _lift_solved(*, boiler: float = 3.0):
     reference = _lift_reference()
     sets = _lift_sets(reference)
     model = build.build_model(sets, _lift_surviving(reference, boiler), _axis(), reference)
-    return reference, sets, model, build.solve(model)
+    return reference, sets, model, solve.solve(model)
 
 
 def _activity(model, unit_id: str) -> pd.Series:
@@ -1425,7 +1430,7 @@ def test_a_duty_unit_releases_heat_another_unit_lifts() -> None:
             pytest.approx(1.0)
         )
         assert released[year] == pytest.approx(LIFT_DRAW)
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 def test_released_output_is_not_also_counted_as_duty_output() -> None:
@@ -1455,7 +1460,7 @@ def test_a_unit_that_is_d16_supply_and_released_gets_one_column() -> None:
         released={"clinker": frozenset({"kiln"})},
         units=frozenset({"boiler_lt_gas", "heat_pump_lt_air", "kiln"}),
     )
-    coordinates = [pair.coordinate for pair in build._dispatch_pairs(sets)]
+    coordinates = [pair.coordinate for pair in balance.dispatch_pairs(sets)]
     assert coordinates.count("kiln@supply:clinker") == 1
 
 
@@ -1580,7 +1585,7 @@ def _generation_solved(reference, sets, units: tuple[str, ...]):
         PERIODS,
     )
     model = build.build_model(sets, surviving, _axis(), reference)
-    return model, build.solve(model)
+    return model, solve.solve(model)
 
 
 def test_pv_releases_electricity_that_displaces_imports() -> None:
@@ -1601,7 +1606,7 @@ def test_pv_releases_electricity_that_displaces_imports() -> None:
     imported = model.variables["m"].solution.to_pandas().loc["electricity"]
     for year in PERIODS:
         assert imported[year] == pytest.approx(HEAT_PUMP_COEFFICIENT - released[year], abs=1e-9)
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 def test_pv_can_run_beyond_its_duty_to_export() -> None:
@@ -1620,7 +1625,7 @@ def test_pv_can_run_beyond_its_duty_to_export() -> None:
     assert (exported > 0.0).any()
     # The connection's export capacity is what keeps a profitable export finite.
     assert (exported <= 0.05 + 1e-9).all()
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 def test_without_an_export_capacity_a_profitable_release_is_unbounded() -> None:
@@ -1639,7 +1644,7 @@ def test_without_an_export_capacity_a_profitable_release_is_unbounded() -> None:
 
 
 def test_export_capacity_reads_megawatts_as_a_year_of_flow() -> None:
-    from carb3.sets import PJ_PER_MW_YEAR, export_capacity
+    from carb3.export import export_capacity, PJ_PER_MW_YEAR
 
     connection = pd.DataFrame(
         [
@@ -1674,7 +1679,7 @@ def test_an_electrolyser_feeds_a_hydrogen_boiler_through_z_release() -> None:
     electrolyser = _activity(model, "electrolyser")
     for year in PERIODS:
         assert electrolyser[year] == pytest.approx(0.1 + H2_BOILER_DRAW)
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 # --------------------------------------------------------------------------------------
@@ -1764,7 +1769,7 @@ def _c13_solved(reference, sets):
         PERIODS,
     )
     model = build.build_model(sets, surviving, _axis(), reference)
-    return model, build.solve(model)
+    return model, solve.solve(model)
 
 
 def _z(model, coordinate: str) -> pd.Series:
@@ -1785,7 +1790,7 @@ def _routing_case():
 def test_without_c13_a_capped_boiler_routes_past_its_cap(monkeypatch) -> None:
     """The fixture bites: with C13 switched off, the boiler serves its 0.3 directly and
     releases the rest to the relay, so it makes all 1.0 of the duty's heat."""
-    monkeypatch.setattr(build, "_add_c13", lambda *a, **k: None)
+    monkeypatch.setattr(build, "add_c13", lambda *a, **k: None)
     reference, sets = _routing_case()
     model, result = _c13_solved(reference, sets)
     assert result.termination_condition == "optimal"
@@ -1798,7 +1803,7 @@ def test_c13_holds_a_capped_boiler_to_its_share_routed_or_not() -> None:
     assert result.termination_condition == "optimal"
     for year in PERIODS:
         assert _activity(model, "boiler_lt_gas")[year] <= 0.3 + 1e-6
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 def test_c13_counts_a_consumers_output_at_its_energy_share() -> None:
@@ -1866,7 +1871,7 @@ def test_c13_closes_the_reject_heat_route() -> None:
     assert result.termination_condition == "optimal"
     assert (_z(model, f"reject_pump@{Q_A[0]}|{Q_A[1]}|{Q_A[2]}") <= 1e-6).all()
     assert (model.variables["d"].solution.to_pandas().loc["heat_lt60"] > 0.0).all()
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 def test_c13_traces_a_capped_units_energy_through_a_release() -> None:
@@ -1890,7 +1895,7 @@ def test_c13_traces_a_capped_units_energy_through_a_release() -> None:
     assert result.termination_condition == "optimal"
     assert (_z(model, "reject_pump@supply:heat_60_100") <= 1e-6).all()
     assert (model.variables["d"].solution.to_pandas().loc["heat_lt60"] > 0.0).all()
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 #: A turbine-like unit: 60-100 °C heat in, electricity out for its own duty, and reject heat.
@@ -1934,12 +1939,12 @@ def test_c13_follows_a_capped_units_energy_into_a_consumers_by_products() -> Non
     assert result.termination_condition == "optimal"
     assert (_z(model, "steam_boiler@supply:heat_100_150") <= 1e-6).all()
     assert (_activity(model, "turbine") > 0.0).all()
-    assert build.check_constraint_rows(model, result) == ()
+    assert solve.check_constraint_rows(model, result) == ()
 
 
 def test_without_c13_the_by_product_route_is_used(monkeypatch) -> None:
     """The fixture above bites: with C13 off, the cheap boiler steam does feed the turbine."""
-    monkeypatch.setattr(build, "_add_c13", lambda *a, **k: None)
+    monkeypatch.setattr(build, "add_c13", lambda *a, **k: None)
     reference = _with_heat_family(
         _c13_reference(
             {"steam_boiler": STEAM_BOILER, "steam_pump": STEAM_PUMP,
@@ -2024,7 +2029,7 @@ def test_c13_reads_a_units_output_net_as_c8_does() -> None:
         _sets(eligible=frozenset({"store", "relay"})),
         max_share={(DUTY_KEY, "store"): 0.3},
     )
-    assert build.c13_tracking(sets, _c13_reference({}), parts).traced == ()
+    assert cap_tracing.c13_tracking(sets, _c13_reference({}), parts).traced == ()
 
 
 def _with_heat_family(reference: ReferenceTables) -> ReferenceTables:
@@ -2047,5 +2052,5 @@ def test_c13_reads_a_cap_per_process_for_zero_and_non_zero_alike() -> None:
         eligible={**base.eligible, high: frozenset({"heat_pump_lt_air"})},
         max_share={(DUTY_KEY, "boiler_lt_gas"): 0.3},
     )
-    capped = build.c13_tracking(sets, _with_heat_family(_c13_reference({})), {}).capped
+    capped = cap_tracing.c13_tracking(sets, _with_heat_family(_c13_reference({})), {}).capped
     assert capped == {("boiler_lt_gas", DUTY_KEY): 0.3, ("boiler_lt_gas", high): 0.3}

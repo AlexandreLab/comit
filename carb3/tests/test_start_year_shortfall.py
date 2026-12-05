@@ -5,12 +5,9 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from carb3.sets import (
-    Duty,
-    ModelSets,
-    diagnose_start_year_shortfall,
-    explain_start_year_shortfall,
-)
+from carb3.diagnose import diagnose_start_year_shortfall, explain_start_year_shortfall
+from carb3.duties import Duty
+from carb3.sets import ModelSets
 
 PERIODS = (2021, 2025)
 

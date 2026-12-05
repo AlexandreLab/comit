@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from carb3.schema import FUEL_INPUT_ROLE, INPUT_ROLES, PRIMARY_OUTPUT_ROLE
+
 #: The repository root, derived from this file's own location
 #: (``<repo>/carb3/src/carb3/load.py``), so the defaults below hold from any working
 #: directory. An installed wheel has no repo above it and must pass the roots explicitly.
@@ -48,9 +50,6 @@ COST_FIELDS: tuple[str, ...] = (
     "capacity_to_activity_factor",
 )
 
-#: The ``unit_input_output`` roles that draw a carrier *in*. A unit's fuel bill is the union
-#: of these and its declared ``unit.fuel_carrier_id`` (§3.6).
-INPUT_ROLES: frozenset[str] = frozenset({"fuel_input", "aux_input", "emission_input"})
 
 #: V2's energy-closure leg (§3.6): a unit may put out at most this much more energy than it
 #: takes in. ``validate_carb3_data.py`` carries the same figure; the two must agree.
@@ -293,7 +292,7 @@ class PremiseTables:
     ``process_duty`` is deliberately absent: spec §3.9 derives it at run time from
     ``activity_process_register``, ``activity_process_duty_profile`` and — for a mass duty
     on an exportable product — ``premise_throughput`` (§3.1.2), which is
-    :func:`carb3.sets.derive_duties`.
+    :func:`carb3.duties.derive_duties`.
 
     ``premise_throughput`` and ``premise_connection`` were written by the premise lane and
     unread until now. The first carries the cement works' 1.13 Mt/yr duty; the second is
@@ -312,7 +311,7 @@ class UnitDrop:
     """One unit refused by a screen, with the reason the run report prints.
 
     The §3.2 admission screen refuses a unit for every premise; the per-premise screen
-    (:func:`carb3.build.screen_premise`) refuses one at a single premise.
+    (:func:`carb3.screen.screen_premise`) refuses one at a single premise.
     """
 
     unit_id: str
@@ -461,7 +460,7 @@ def _check_drying_carriers(
                 f"{row.carrier_id} (leg e: a duty is DRY if and only if its carrier is a "
                 "drying band)"
             )
-    outputs = io[io["role"] == "primary_output"]
+    outputs = io[io["role"] == PRIMARY_OUTPUT_ROLE]
     primary: dict[str, set[str]] = {}
     for unit_id, carrier_id in zip(outputs["unit_id"], outputs["carrier_id"], strict=True):
         primary.setdefault(str(unit_id), set()).add(str(carrier_id))
@@ -497,7 +496,7 @@ def _check_duty_scale_index(index: pd.DataFrame, register: pd.DataFrame, path: P
     ``(carb3_activity, premise_id, process_id, period)``. An activity row resolves against
     ``activity_process_register``, alone or with its ``process_id``; a premise row cannot be
     resolved here, because the reference side knows no premise, so
-    :func:`carb3.sets.resolve_duty_scale` checks it against the premise it names.
+    :func:`carb3.duties.resolve_duty_scale` checks it against the premise it names.
 
     The rules that need the period vector (every scope covers every period, and the first
     period is 1) are checked there too.
@@ -943,7 +942,7 @@ def _fuel_input_leg(unit: pd.Series, roles: Iterable[str], declared_fuel: str) -
     produce output from nothing.
     """
     roles = set(roles)
-    if "fuel_input" in roles:
+    if FUEL_INPUT_ROLE in roles:
         return ""
     if declared_fuel:
         return f"declares fuel_carrier_id {declared_fuel} but has no fuel_input row"
@@ -1031,7 +1030,7 @@ def screen_units(
             ))
         fuel_reason = _fuel_input_leg(unit, roles, declared_fuel)
         if fuel_reason:
-            drops.append(UnitDrop(unit_id, "fuel_input", fuel_reason))
+            drops.append(UnitDrop(unit_id, FUEL_INPUT_ROLE, fuel_reason))
 
         drawn = set(drawn_by_unit.get(unit_id, set()))
         if declared_fuel:

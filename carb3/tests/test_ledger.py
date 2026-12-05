@@ -14,9 +14,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from carb3 import build, ledger
+from carb3 import build, ledger, solve
+from carb3.screen import UNREACHABLE_INPUT_LEG
 from carb3.load import AdmissionScreen, UnitDrop
-from carb3.sets import EligibilityDrop
+from carb3.eligibility import EligibilityDrop
 
 
 def test_ledger_carries_the_eight_output_tables() -> None:
@@ -62,7 +63,7 @@ def test_signatures(assert_signature) -> None:
 
 def test_build_ledger_refuses_a_solve_that_did_not_happen() -> None:
     """§5.2: a non-optimal status is reported and has no pathway to decompose."""
-    unsolved = build.SolveResult(
+    unsolved = solve.SolveResult(
         status="warning",
         termination_condition="infeasible",
         objective=None,
@@ -167,7 +168,7 @@ def test_write_parquet_lists_the_premise_drops_after_the_screen_list(tmp_path: P
         premise_dropped=(
             UnitDrop(
                 "chp_bfg_gas_turbine",
-                build.UNREACHABLE_INPUT_LEG,
+                UNREACHABLE_INPUT_LEG,
                 "consumes blast_furnace_gas, which this premise can neither import nor produce",
             ),
         ),

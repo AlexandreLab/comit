@@ -154,15 +154,33 @@ year; one that passes can still be infeasible for another reason.
 
 ## What is here
 
+Each module has one subject, and imports only run downwards in this table.
+`tests/test_package.py` holds the list and the order.
+
 | Module | Owes |
 |---|---|
-| `load.py` | Reference + premise tables → typed records; the admission screen (spec §5.7, check 1) |
-| `sets.py` | Minimal A2; the duty scale index; Q, U, U_q via the three-table join; C10 widening; unservable-duty diagnosis; the start-year adequacy check |
-| `survival.py` | D11 survival function and the capacity behind a cohort, computed before the LP |
-| `build.py` | The per-premise reachability screen; variables, C1–C5, C8, C10 via eligibility, C13 (a cap is not routed through a consumer), C14 (a capture train treats its hosts' flue gas), C9 for CO₂ export only, the objective, the solve |
+| `schema.py` | The `unit_input_output` role names, spelled once |
+| `cells.py` | Reading one table cell: what counts as blank |
+| `load.py` | Reference + premise tables → typed frames; the admission screen (spec §5.7, check 1) |
+| `lookups.py` | One premise's rows in a reference table |
+| `survival.py` | D11 (existing plant has an age) survival function and the capacity behind a cohort, computed before the LP |
+| `duties.py` | Q: the minimal A2 and the duty scale index |
+| `eligibility.py` | U_q via the three-table join; C10 (the grade cascade) widening; the recovery-unit size screen |
+| `export.py` | Which carriers a premise may export, when and how much; C9 (infrastructure availability) for CO₂ export only |
+| `sets.py` | `ModelSets` and `build_sets`, which assembles it; D16 (the site boundary is a property of the carrier) supply and released supply |
+| `diagnose.py` | The two pre-solve checks: unservable-duty diagnosis and the start-year adequacy check |
+| `parameters.py` | The period axis, unit parameters, carrier facts and scenario series |
+| `balance.py` | The dispatch columns and the C8 (carrier balance) coefficients |
+| `capture.py` | Capture trains and their hosts, for C14 (a capture train treats its hosts' flue gas) |
+| `inputs.py` | `ModelInputs`: columns, parameters and coefficients derived once, read by both the LP and the ledger |
+| `screen.py` | The per-premise reachability screen |
+| `variables.py` | The LP's variable names, and one object to hold them |
+| `cap_tracing.py` | C13 (a cap is not routed through a consumer) |
+| `build.py` | Variables, C1 (duty satisfaction) to C5 (no building in the start year), C8, C14 and the objective |
+| `solve.py` | The solve, the solver status and the row-by-row check |
 | `ledger.py` | Cost by term, carrier mix, dispatch, build, disposal, unit flow → parquet |
-| `__main__.py` | The entry point. Not a sixth module: no model code, only the wiring and the report |
-| `report/` | The site report, parquet → `site_report.html`. Not model code: it reads only the ledger's parquet and imports nothing from the five modules |
+| `__main__.py` | The entry point. No model code, only the wiring and the report |
+| `report/` | The site report, parquet → `site_report.html`. Not model code: it reads only the ledger's parquet and imports none of the modules above |
 
 Inputs a human edits stay **CSV**; outputs are **parquet** (§3.4).
 
@@ -250,7 +268,7 @@ flue gas) are built.
 
 The same slice-versus-spec gap is also recorded in the spec's "What the slice builds" notes and in note 21 §2 and §6. This section is the README's copy.
 
-- **C10 (the grade cascade) runs per grade family.** `sets.py` reads each carrier's
+- **C10 (the grade cascade) runs per grade family.** `eligibility.py` reads each carrier's
   `grade_family` from `carrier.csv` (heat, cooling or drying), compares on the family's rank,
   reverses the comparison for cooling and never serves across families, as spec §5.5 says.
   `carrier.csv` carries the three cooling bands and the four drying bands.

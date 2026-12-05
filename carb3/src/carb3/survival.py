@@ -162,7 +162,7 @@ def vintage_capacity(premise, unit: pd.DataFrame) -> pd.DataFrame:
 
     A window valid at the base year with a blank ``known_capacity`` and a blank
     ``known_activity`` contributes no incumbent
-    capacity, which is the same silence :func:`carb3.sets.derive_duties` gives its duty. A
+    capacity, which is the same silence :func:`carb3.duties.derive_duties` gives its duty. A
     row whose process has no ``premise_process_detail`` row at all is an unresolvable
     reference and raises. A window valid at the base year with more than one row and a blank
     ``capacity_share`` also raises: A4's carrier-mix split is not built, so the share must be

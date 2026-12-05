@@ -1,9 +1,8 @@
 """``python -m carb3`` — load, screen, derive, build, solve, write, report.
 
-**This is the entry point, not a sixth module.** Plan §5.1 fixes the model at five modules
-and the package docstring says not to add another; nothing here is model code. It is the
-wiring between the five and a terminal: argument parsing, the order the stages run in, and
-the run report §5.2 and §5.3 ask to be printed — the units the §3.2 screen dropped and why,
+**This is the entry point, and nothing here is model code.** It is the wiring between the
+model modules the package docstring lists and a terminal: argument parsing, the order the
+stages run in, and the run report §5.2 and §5.3 ask to be printed — the units the §3.2 screen dropped and why,
 any unservable duty with its premise and period, the solver status, the variable and
 constraint counts, the wall clock, and the objective decomposition.
 
@@ -26,8 +25,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from carb3 import build, ledger, survival
+from carb3 import build, ledger, solve, survival
+from carb3.diagnose import pre_solve_block
+from carb3.duties import NO_SCALE_TIER
+from carb3.parameters import PeriodAxis, period_axis, scalar_parameter
 from carb3.report import write_report
+from carb3.screen import screen_premise
 from carb3.load import (
     DEFAULT_PREMISE_ROOT,
     DEFAULT_REFERENCE_ROOT,
@@ -39,14 +42,7 @@ from carb3.load import (
     load_reference_tables,
     screen_units,
 )
-from carb3.sets import (
-    NO_SCALE_TIER,
-    ModelSets,
-    build_sets,
-    diagnose_start_year_shortfall,
-    diagnose_unservable_duties,
-    explain_start_year_shortfall,
-)
+from carb3.sets import ModelSets, build_sets
 
 #: The three synthetic premises of plan §3.4, in the order the report prints them.
 DEFAULT_PREMISES: tuple[str, ...] = ("mvp-minimal", "mvp-dairy", "mvp-cement")
@@ -58,12 +54,12 @@ class PremiseRun:
 
     premise_id: str
     sets: ModelSets | None = None
-    result: build.SolveResult | None = None
+    result: solve.SolveResult | None = None
     tables: ledger.Ledger | None = None
     written: tuple[Path, ...] = ()
-    row_violations: tuple[build.RowViolation, ...] = ()
+    row_violations: tuple[solve.RowViolation, ...] = ()
     blocked: str = ""
-    #: Units :func:`carb3.build.screen_premise` dropped here, set on blocked runs too.
+    #: Units :func:`carb3.screen_premise` dropped here, set on blocked runs too.
     premise_dropped: tuple[UnitDrop, ...] = ()
     #: Recovery units built below their ``min_viable_scale`` (§5.7, check 5). A report, so
     #: it does not make the run fail.
@@ -161,7 +157,7 @@ def run_premise(
     premise_id: str,
     reference: ReferenceTables,
     screen: AdmissionScreen,
-    axis: build.PeriodAxis,
+    axis: PeriodAxis,
     premise_root: Path,
     out_dir: Path | None,
     tariff_override: float | None = None,
@@ -171,7 +167,7 @@ def run_premise(
 
     Every stage that §5.2 calls an expected outcome returns a :class:`PremiseRun` carrying
     ``blocked`` rather than raising: an unservable duty, a start-year shortfall in the
-    incumbent plant (:func:`carb3.sets.diagnose_start_year_shortfall`) and a non-optimal
+    incumbent plant (:func:`carb3.diagnose.diagnose_start_year_shortfall`) and a non-optimal
     solve are all answers about the data, and a traceback would bury them.
 
     With ``out_dir`` and ``site_report``, the premise's ``site_report.html`` is written
@@ -187,7 +183,7 @@ def run_premise(
     # The two checks run before the screen as well as after it. Before, so a premise they
     # block is reported exactly as it was before the screen existed. After, because the
     # screen can empty a duty.
-    blocked = _pre_solve_block(reference, premise, sets, screen, surviving, ())
+    blocked = pre_solve_block(reference, premise, sets, screen, surviving, ())
     if blocked:
         return PremiseRun(premise_id=premise_id, sets=sets, blocked=blocked)
     # Incumbents are the units with capacity left, not every premise_process_unit row: a
@@ -195,9 +191,9 @@ def run_premise(
     incumbents = frozenset(
         str(unit_id) for unit_id in surviving.loc[surviving["capacity"] > 0.0, "unit_id"]
     )
-    sets, premise_dropped = build.screen_premise(sets, reference, incumbents)
+    sets, premise_dropped = screen_premise(sets, reference, incumbents)
     if premise_dropped:
-        blocked = _pre_solve_block(reference, premise, sets, screen, surviving, premise_dropped)
+        blocked = pre_solve_block(reference, premise, sets, screen, surviving, premise_dropped)
         if blocked:
             return PremiseRun(
                 premise_id=premise_id,
@@ -206,7 +202,7 @@ def run_premise(
                 premise_dropped=premise_dropped,
             )
     model = build.build_model(sets, surviving, axis, reference, tariff_override)
-    result = build.solve(model)
+    result = solve.solve(model)
     if result.solution is None:
         return PremiseRun(
             premise_id=premise_id,
@@ -216,7 +212,7 @@ def run_premise(
             premise_dropped=premise_dropped,
         )
 
-    violations = build.check_constraint_rows(model, result)
+    violations = solve.check_constraint_rows(model, result)
     tables = ledger.build_ledger(result, sets, axis, reference, tariff_override)
     sub_minimum = ledger.check_recovery_scale(tables.build, reference)
     capture_violations = ledger.check_capture(tables, reference)
@@ -259,8 +255,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     # `build` reads the same row to check the axis it is handed, and refuses an axis
     # discounted at a rate other than this one, so reading it through build's own accessor
     # is what keeps δ_t and the capex annuity on one number.
-    rate = build._scalar_parameter(reference, "discount_rate")
-    axis = build.period_axis(PERIOD_YEARS, rate)
+    rate = scalar_parameter(reference, "discount_rate")
+    axis = period_axis(PERIOD_YEARS, rate)
 
     print("=" * 78)
     print("carb3 — the CaRB3 pre-M2 demonstration slice")
@@ -309,96 +305,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 # --------------------------------------------------------------------------------------
 # The run report
 # --------------------------------------------------------------------------------------
-
-
-def _pre_solve_block(
-    reference: ReferenceTables,
-    premise,
-    sets: ModelSets,
-    screen: AdmissionScreen,
-    surviving,
-    premise_dropped: tuple[UnitDrop, ...],
-) -> str:
-    """The reason no LP can be built, from the two §5.2 checks, or ``""`` if both pass."""
-    unservable = diagnose_unservable_duties(sets, screen)
-    if unservable:
-        return _explain_unservable(reference, premise, sets, screen, unservable, premise_dropped)
-    shortfall = diagnose_start_year_shortfall(sets, surviving, reference.unit)
-    if shortfall is not None:
-        return explain_start_year_shortfall(shortfall)
-    return ""
-
-
-def _explain_unservable(
-    reference: ReferenceTables,
-    premise,
-    sets: ModelSets,
-    screen: AdmissionScreen,
-    unservable,
-    premise_dropped: tuple[UnitDrop, ...] = (),
-) -> str:
-    """Why a duty has no eligible unit — by unit, not by count (§5.2).
-
-    :func:`carb3.sets.diagnose_unservable_duties` names the duty and the period and hands
-    back the screen's whole work list, because ``ModelSets`` carries no ``carb3_activity``
-    and it cannot re-enter ``unit_eligibility``. Here both are in hand, so the report can
-    say the thing worth knowing: of the units eligible for that process, which the §3.2
-    screen removed and which survived it and were refused on carrier or grade instead. The
-    second group is the interesting one — it means the data is complete and the duty is
-    simply classified onto a carrier nothing eligible makes.
-    """
-    from carb3.sets import _eligibility_rows  # a private join, used for diagnosis only
-
-    activity = str(premise.premise_record.iloc[0]["carb3_activity"])
-    io = reference.unit_input_output
-    outputs = io[io["role"] == "primary_output"]
-    primary: dict[str, set[str]] = {}
-    for unit_id, carrier_id in zip(outputs["unit_id"], outputs["carrier_id"], strict=True):
-        primary.setdefault(str(unit_id), set()).add(str(carrier_id))
-    dropped_units = {drop.unit_id for drop in screen.dropped}
-    unreachable = {drop.unit_id for drop in premise_dropped}
-    duty_by_key = {duty.key: duty for duty in sets.duties}
-
-    lines: list[str] = []
-    for duty_key in sorted({row.duty for row in unservable}):
-        periods = sorted({row.period for row in unservable if row.duty == duty_key})
-        _premise_id, process_id, carrier_id = duty_key
-        duty = duty_by_key[duty_key]
-        grade = "" if duty.grade_rank is None else f" at grade_rank {duty.grade_rank}"
-        lines.append(
-            f"duty {process_id} on {carrier_id}{grade} has no eligible unit in "
-            f"{len(periods)} of {len(sets.periods)} periods ({', '.join(str(p) for p in periods)})"
-        )
-        candidates = sorted(
-            {str(unit_id) for unit_id in _eligibility_rows(reference, activity, process_id)["unit_id"]}
-        )
-        if not candidates:
-            lines.append(f"    unit_eligibility names no unit for ({activity}, {process_id})")
-            continue
-        screened = [unit_id for unit_id in candidates if unit_id in dropped_units]
-        stranded = [
-            unit_id
-            for unit_id in candidates
-            if unit_id in unreachable and unit_id not in dropped_units
-        ]
-        survived = [
-            unit_id
-            for unit_id in candidates
-            if unit_id not in dropped_units and unit_id not in unreachable
-        ]
-        if screened:
-            lines.append(
-                f"    removed by the §3.2 screen ({len(screened)}): {', '.join(screened)}"
-            )
-        if stranded:
-            lines.append(
-                f"    removed here, an input can be neither imported nor made "
-                f"({len(stranded)}): {', '.join(stranded)}"
-            )
-        for unit_id in survived:
-            made = ", ".join(sorted(primary.get(unit_id, set()))) or "nothing"
-            lines.append(f"    admitted but refused: {unit_id} — primary output {made}")
-    return "\n".join(lines)
 
 
 def _print_screen(screen: AdmissionScreen, *, show_all: bool) -> None:
