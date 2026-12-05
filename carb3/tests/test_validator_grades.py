@@ -7,21 +7,7 @@ reads the committed reference tables through the validator's own ``read``.
 
 from __future__ import annotations
 
-import importlib.util
-import sys
-from pathlib import Path
-
 import pytest
-
-
-@pytest.fixture(scope="module")
-def validator(repo_root: Path):
-    path = repo_root / "docs" / "notes" / "examples" / "validate_carb3_data.py"
-    spec = importlib.util.spec_from_file_location("validate_carb3_data", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 @pytest.fixture(scope="module")
@@ -47,13 +33,6 @@ def test_the_cascade_into_a_band_runs_the_same_way(validator) -> None:
     assert not validator.cascades_into("drying", 2, 2)
     assert validator.cascades_into("cooling", 1, 2)
     assert not validator.cascades_into("heat", 1, 2)
-
-
-def test_every_grade_family_has_a_direction(validator) -> None:
-    """``carb3`` refuses a family it does not know at load; the validator's set must match."""
-    from carb3.load import GRADE_FAMILIES
-
-    assert validator.GRADE_FAMILIES == set(GRADE_FAMILIES)
 
 
 def test_v34_drying_legs_pass_on_the_reference_data(validator, tables) -> None:

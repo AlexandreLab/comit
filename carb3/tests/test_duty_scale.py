@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 from carb3 import __main__ as cli
-from carb3 import build, ledger, load, sets, survival
+from carb3 import build, diagnose, duties, ledger, load, parameters, sets, survival
 
 YEARS = load.PERIOD_YEARS
 HEADER = "carb3_activity,premise_id,process_id,period,scale_index,provenance,confidence"
@@ -87,7 +87,7 @@ def test_the_shipped_index_is_empty_and_every_duty_is_flat(reference, screen) ->
     for premise_id in cli.DEFAULT_PREMISES:
         model = model_sets(reference, screen, premise_id)
         assert model.duties
-        assert {scale.tier for scale in model.duty_scale.values()} == {sets.NO_SCALE_TIER}
+        assert {scale.tier for scale in model.duty_scale.values()} == {duties.NO_SCALE_TIER}
         for duty in model.duties:
             assert len(set(duty.quantity.values())) == 1
 
@@ -104,7 +104,7 @@ def test_an_activity_row_scales_every_duty_but_a_standing_process(
         assert model.duty_scale[process_id].tier == "activity"
     for process_id in ("refrigeration", "site_services"):
         assert ratios(model, process_id) == {FLAT}
-        assert model.duty_scale[process_id].tier == sets.NO_SCALE_TIER
+        assert model.duty_scale[process_id].tier == duties.NO_SCALE_TIER
 
 
 def test_a_premise_row_replaces_the_activity_series_whole(reference, screen, tmp_path) -> None:
@@ -260,14 +260,14 @@ def test_an_index_does_not_change_the_incumbent_plant(reference, screen, tmp_pat
         vintages = survival.vintage_capacity(premise, tables.unit)
         surviving = survival.surviving_capacity(vintages, tables.unit, YEARS)
         model = sets.build_sets(tables, premise, screen, YEARS)
-        assert sets.diagnose_start_year_shortfall(model, surviving, tables.unit) is None
+        assert diagnose.diagnose_start_year_shortfall(model, surviving, tables.unit) is None
 
 
 # ------------------------------------------------------------------------ through the LP
 
 
 def solve(reference, screen, premise_id: str):
-    axis = build.period_axis(YEARS, build._scalar_parameter(reference, "discount_rate"))
+    axis = parameters.period_axis(YEARS, parameters.scalar_parameter(reference, "discount_rate"))
     run = cli.run_premise(premise_id, reference, screen, axis, load.DEFAULT_PREMISE_ROOT, None)
     assert run.ok, run.blocked
     return run

@@ -541,7 +541,7 @@ carb3/                          # new; R/ is untouched
   tests/
 ```
 
-The five top-level modules remain; the `report/` subpackage renders the site report. As built (2026-12-05) the tree also holds `src/carb3/__main__.py` (the command-line entry point), `carb3/README.md`, `carb3/uv.lock`, `data/reference_mvp/` (generated tables), `data/build_reference_mvp.py` and `data/scenarios/duty_scale_index_example.csv`. One line, `^carb3$`, is added to `.Rbuildignore` so `R CMD check` ignores the directory.
+The layout above is the plan as reviewed. Since 2026-12-05 the five top-level modules are split by subject into twenty (see §7 and the table in `carb3/README.md`); the `report/` subpackage renders the site report. As built (2026-12-05) the tree also holds `src/carb3/__main__.py` (the command-line entry point), `carb3/README.md`, `carb3/uv.lock`, `data/reference_mvp/` (generated tables), `data/build_reference_mvp.py` and `data/scenarios/duty_scale_index_example.csv`. One line, `^carb3$`, is added to `.Rbuildignore` so `R CMD check` ignores the directory.
 
 **Nothing in the stack was installed when this was written (2026-09-19); it is now installed through `carb3/uv.lock`.** Of numpy, pandas, xarray, linopy, highspy,
 pandera and pyarrow, only `pydantic` was present. The slice introduces a second Python
@@ -658,7 +658,7 @@ specification a change.
 
 | Question | Decision |
 |---|---|
-| Module count | Five, not seven: `load`, `sets`, `survival`, `build`, `ledger` |
+| Module count | Five, not seven: `load`, `sets`, `survival`, `build`, `ledger`. **Lifted 2026-12-05:** the five had grown to 6,300 lines (`build.py` alone 2,489), so each was split by subject into the twenty modules listed in `carb3/README.md`. `carb3/tests/test_package.py` still holds the list, so a new module remains a deliberate edit |
 | Uncosted units | Load-time admission screen, fail loud, listed and skipped (§3.2) |
 | Infeasibility | Pre-solve diagnosis, explicit solver status, no A7 ladder (§5.2) |
 | `process_duty` | Minimal A2 derives structure; magnitudes hand-written (§3.3) |

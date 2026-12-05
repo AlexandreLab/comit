@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 from test_load import write_premise_fixture
 
-from carb3 import load, sets
+from carb3 import diagnose, duties, eligibility, load, sets
 
 # The two duties of ``process_hot_water_and_steam`` at the dairy fixture, whose shares are read
 # from ``activity_process_duty_profile``: LTH on heat_60_100 at grade 2, STM on heat_100_150
@@ -75,7 +75,7 @@ def dairy(reference, screen, premise_root: Path) -> sets.ModelSets:
 
 def test_duty_carries_the_derived_structure() -> None:
     """Plan §3.3: which duty, on which carrier, at which grade_rank; only quantity is hand-written."""
-    fields = {f.name for f in dataclasses.fields(sets.Duty)}
+    fields = {f.name for f in dataclasses.fields(duties.Duty)}
     assert fields == {
         "premise_id",
         "process_id",
@@ -94,26 +94,25 @@ def test_model_sets_carry_the_three_eligibility_columns() -> None:
 
 def test_unservable_duty_names_premise_and_period() -> None:
     """Plan §5.2: infeasibility is diagnosed by name, not raised."""
-    fields = {f.name for f in dataclasses.fields(sets.UnservableDuty)}
+    fields = {f.name for f in dataclasses.fields(diagnose.UnservableDuty)}
     assert fields == {"duty", "period", "removed"}
 
 
 def test_signatures(assert_signature) -> None:
-    assert_signature(sets, "derive_duties", ("reference", "premise", "periods"))
+    assert_signature(duties, "derive_duties", ("reference", "premise", "periods"))
     assert_signature(sets, "build_sets", ("reference", "premise", "screen", "periods"))
-    assert_signature(sets, "diagnose_unservable_duties", ("sets", "screen"))
+    assert_signature(diagnose, "diagnose_unservable_duties", ("sets", "screen"))
     # ``carb3_activity`` is the one addition to the scaffolded signatures. See the module
     # header: unit_eligibility is keyed on the activity and Duty carries none, and 29 of the
     # 215 process_id values appear under more than one activity. ``premise`` is the second,
     # optional: the recovery unit size screen (§3.5) is judged against the premise's
     # incumbents, and without it eligible_units and build_sets would disagree.
-    assert_signature(
-        sets, "eligible_units", ("reference", "duty", "admitted", "carb3_activity", "premise")
+    assert_signature(eligibility, "eligible_units", ("reference", "duty", "admitted", "carb3_activity", "premise")
     )
 
 
 def test_duty_key_is_premise_process_carrier() -> None:
-    duty = sets.Duty("p", "proc", "heat_60_100", 2, {2021: 1.0})
+    duty = duties.Duty("p", "proc", "heat_60_100", 2, {2021: 1.0})
     assert duty.key == ("p", "proc", "heat_60_100")
 
 
@@ -199,8 +198,8 @@ def test_a2_reports_a_process_it_cannot_size_rather_than_raising(
         ),
     )
     premise = load.load_premise_tables("fx-dairy", root)
-    assert sets.derive_duties(reference, premise, load.PERIOD_YEARS) == ()
-    assert sets.processes_without_activity(premise) == ("process_hot_water_and_steam",)
+    assert duties.derive_duties(reference, premise, load.PERIOD_YEARS) == ()
+    assert duties.processes_without_activity(premise) == ("process_hot_water_and_steam",)
 
 
 def test_a2_fails_loud_with_no_process_valid_at_the_base_year(
@@ -216,8 +215,8 @@ def test_a2_fails_loud_with_no_process_valid_at_the_base_year(
         ),
     )
     premise = load.load_premise_tables("fx-dairy", root)
-    with pytest.raises(sets.DutyDerivationError, match="no_process_valid_in_base_year"):
-        sets.derive_duties(reference, premise, load.PERIOD_YEARS)
+    with pytest.raises(duties.DutyDerivationError, match="no_process_valid_in_base_year"):
+        duties.derive_duties(reference, premise, load.PERIOD_YEARS)
 
 
 # --------------------------------------------------- U_q and C10, in both directions
@@ -264,11 +263,11 @@ def test_only_a_dryer_serves_a_drying_duty(reference, screen) -> None:
     rows = profile[profile["duty_family"] == "DRY"]
     assert len(rows) > 0
     for _, row in rows.iterrows():
-        duty = sets.Duty(
+        duty = duties.Duty(
             "fx", str(row["process_id"]), str(row["carrier_id"]), int(row["grade_rank"]),
             {2021: 1.0},
         )
-        units = sets.eligible_units(
+        units = eligibility.eligible_units(
             reference, duty, screen.admitted, carb3_activity=str(row["carb3_activity"])
         )
         assert units, (row["carb3_activity"], row["process_id"], row["carrier_id"])
@@ -300,8 +299,8 @@ def test_c10_a_grade_3_unit_is_refused_a_grade_4_duty(reference, screen) -> None
     refused = {"boiler_lt_biomethane", "heat_pump_ht"}
     assert refused <= offered
     assert {int(grade[u]) for u in refused} == {3}
-    duty = sets.Duty(*HEAT_G4, 4, {2021: 1.0})
-    units = sets.eligible_units(
+    duty = duties.Duty(*HEAT_G4, 4, {2021: 1.0})
+    units = eligibility.eligible_units(
         reference, duty, screen.admitted, carb3_activity=HEAT_G4_ACTIVITY
     )
     assert units, "the duty keeps a grade-4 unit, so the refusal is not vacuous"
@@ -314,21 +313,21 @@ def test_c10_never_crosses_heat_and_drying(reference) -> None:
     keeps a boiler off a spray dryer and a dryer off a steam duty, whatever the grades. A
     grade-4 heat unit (``resistance_heater_lt``, the electrode steam boiler) would reach the
     spray dryer's top segment by grade alone, and a grade-4 dryer a 150-400 °C steam duty."""
-    families = sets._grade_families(reference)
+    families = eligibility._grade_families(reference)
     assert families["drying_150_400"] == "drying"
-    assert not sets._serves(_unit(4), {"heat_150_400"}, _duty("drying_150_400", 4), families)
-    assert not sets._serves(_unit(4), {"heat_150_400"}, _duty("drying_lt60", 1), families)
-    assert not sets._serves(_unit(4), {"drying_150_400"}, _duty("heat_150_400", 4), families)
-    assert not sets._serves(_unit(4), {"drying_150_400"}, _duty("heat_lt60", 1), families)
+    assert not eligibility._serves(_unit(4), {"heat_150_400"}, _duty("drying_150_400", 4), families)
+    assert not eligibility._serves(_unit(4), {"heat_150_400"}, _duty("drying_lt60", 1), families)
+    assert not eligibility._serves(_unit(4), {"drying_150_400"}, _duty("heat_150_400", 4), families)
+    assert not eligibility._serves(_unit(4), {"drying_150_400"}, _duty("heat_lt60", 1), families)
 
 
 def test_c10_drying_runs_as_heat_does(reference) -> None:
     """Note 25 check 7, on carb3's side: a hotter drying band serves a cooler drying duty, and
     a grade-2 dryer is refused a grade-3 one."""
-    families = sets._grade_families(reference)
-    assert sets._serves(_unit(4), {"drying_150_400"}, _duty("drying_60_100", 2), families)
-    assert sets._serves(_unit(2), {"drying_60_100"}, _duty("drying_60_100", 2), families)
-    assert not sets._serves(_unit(2), {"drying_60_100"}, _duty("drying_100_150", 3), families)
+    families = eligibility._grade_families(reference)
+    assert eligibility._serves(_unit(4), {"drying_150_400"}, _duty("drying_60_100", 2), families)
+    assert eligibility._serves(_unit(2), {"drying_60_100"}, _duty("drying_60_100", 2), families)
+    assert not eligibility._serves(_unit(2), {"drying_60_100"}, _duty("drying_100_150", 3), families)
 
 
 def test_no_dryer_serves_a_duty_that_is_not_drying(reference, screen) -> None:
@@ -342,10 +341,10 @@ def test_no_dryer_serves_a_duty_that_is_not_drying(reference, screen) -> None:
     assert len(rows) > 0
     for _, row in rows.iterrows():
         rank = None if pd.isna(row["grade_rank"]) else int(row["grade_rank"])
-        duty = sets.Duty(
+        duty = duties.Duty(
             "fx", str(row["process_id"]), str(row["carrier_id"]), rank, {2021: 1.0}
         )
-        units = sets.eligible_units(
+        units = eligibility.eligible_units(
             reference, duty, screen.admitted, carb3_activity=str(row["carb3_activity"])
         )
         assert not units & dryers, (row["carb3_activity"], row["process_id"], sorted(units))
@@ -367,8 +366,8 @@ def test_site_space_heat_takes_a_grade_1_unit(reference, dairy: sets.ModelSets) 
     assert {"heat_pump_spc_air", "boiler_spc_gas"} <= service_g1
 
 
-def _duty(carrier_id: str, grade_rank: int | None) -> sets.Duty:
-    return sets.Duty("fx", "p", carrier_id, grade_rank, {2021: 1.0})
+def _duty(carrier_id: str, grade_rank: int | None) -> duties.Duty:
+    return duties.Duty("fx", "p", carrier_id, grade_rank, {2021: 1.0})
 
 
 def _unit(grade_out: int | None) -> pd.Series:
@@ -379,22 +378,22 @@ def test_c10_cooling_runs_the_other_way(reference) -> None:
     """Note 22 Task 9. For cooling, rank 1 is the coldest band, so the cascade is reversed:
     a sub-zero plant (``grade_out`` 1) serves a chilled-water duty (rank 2), and a cooling
     tower (``grade_out`` 3, ambient heat rejection) is refused a sub-zero duty (rank 1)."""
-    families = sets._grade_families(reference)
+    families = eligibility._grade_families(reference)
     chilled = _duty("cooling_0_15", 2)
     freezer = _duty("cooling_lt0", 1)
-    assert sets._serves(_unit(1), {"cooling_lt0"}, chilled, families)
-    assert sets._serves(_unit(2), {"cooling_0_15"}, chilled, families)
-    assert not sets._serves(_unit(3), {"cooling_gt15"}, freezer, families)
-    assert not sets._serves(_unit(2), {"cooling_0_15"}, freezer, families)
+    assert eligibility._serves(_unit(1), {"cooling_lt0"}, chilled, families)
+    assert eligibility._serves(_unit(2), {"cooling_0_15"}, chilled, families)
+    assert not eligibility._serves(_unit(3), {"cooling_gt15"}, freezer, families)
+    assert not eligibility._serves(_unit(2), {"cooling_0_15"}, freezer, families)
 
 
 def test_c10_never_crosses_grade_families(reference) -> None:
     """A heat unit's ``grade_out`` 2 says nothing about cooling: before the family test,
     ``heat_pump_lt_reject`` (heat, ``grade_out`` 2) sat in U_q for a rank-2 chilled-water
     duty, and a chiller would have sat in U_q for a rank-2 heat duty."""
-    families = sets._grade_families(reference)
-    assert not sets._serves(_unit(2), {"heat_60_100"}, _duty("cooling_0_15", 2), families)
-    assert not sets._serves(_unit(2), {"cooling_0_15"}, _duty("heat_60_100", 2), families)
+    families = eligibility._grade_families(reference)
+    assert not eligibility._serves(_unit(2), {"heat_60_100"}, _duty("cooling_0_15", 2), families)
+    assert not eligibility._serves(_unit(2), {"cooling_0_15"}, _duty("heat_60_100", 2), families)
 
 
 def test_a_non_gradeable_duty_matches_on_the_carrier_instead(
@@ -456,7 +455,7 @@ def test_eligible_units_needs_the_activity(reference, screen, dairy) -> None:
 
     duty = next(d for d in dairy.duties if d.key == DAIRY_G2)
     with pytest.raises(TypeError):
-        sets.eligible_units(reference, duty, screen.admitted)  # type: ignore[call-arg]
+        eligibility.eligible_units(reference, duty, screen.admitted)  # type: ignore[call-arg]
 
 
 # ------------------------------------------------ the three eligibility columns
@@ -560,7 +559,7 @@ def test_min_duty_reads_the_right_activitys_row(
 # ------------------------------------------- units the eligibility columns drop, reported
 
 
-def _dropped(model: sets.ModelSets, reason: str) -> list[sets.EligibilityDrop]:
+def _dropped(model: sets.ModelSets, reason: str) -> list[eligibility.EligibilityDrop]:
     return [d for d in model.eligibility_dropped if d.reason == reason]
 
 
@@ -683,7 +682,7 @@ def test_the_run_report_prints_the_eligibility_drops(dairy: sets.ModelSets, caps
 def test_a_servable_premise_diagnoses_nothing(
     dairy: sets.ModelSets, screen: load.AdmissionScreen
 ) -> None:
-    assert sets.diagnose_unservable_duties(dairy, screen) == ()
+    assert diagnose.diagnose_unservable_duties(dairy, screen) == ()
 
 
 def test_an_unservable_duty_is_named_with_premise_and_period(
@@ -699,7 +698,7 @@ def test_an_unservable_duty_is_named_with_premise_and_period(
     cement = build(reference, screen, premise_root, "fx-cement")
     assert cement.eligible[("fx-cement", "cement_grinding", "motive_power")] == frozenset()
 
-    reported = sets.diagnose_unservable_duties(cement, screen)
+    reported = diagnose.diagnose_unservable_duties(cement, screen)
     assert reported
     assert {r.duty for r in reported} == {("fx-cement", "cement_grinding", "motive_power")}
     assert {r.period for r in reported} == set(load.PERIOD_YEARS)
@@ -735,7 +734,7 @@ def test_a_duty_gated_shut_by_earliest_year_is_diagnosed_per_period(
 
     model = build(narrowed, screen, premise_root)
     assert model.eligible[DAIRY_G2] == {"heat_pump_ht"}
-    reported = sets.diagnose_unservable_duties(model, screen)
+    reported = diagnose.diagnose_unservable_duties(model, screen)
     gated = {r.period for r in reported if r.duty == DAIRY_G2}
     assert gated == {2021, 2025}
     assert 2030 not in gated
@@ -747,7 +746,7 @@ def test_diagnosis_is_data_not_an_exception(
     """§5.2 keeps infeasibility an expected outcome; build_sets returns rather than raises."""
     cement = build(reference, screen, premise_root, "fx-cement")
     assert isinstance(cement, sets.ModelSets)
-    assert isinstance(sets.diagnose_unservable_duties(cement, screen), tuple)
+    assert isinstance(diagnose.diagnose_unservable_duties(cement, screen), tuple)
 
 
 def test_sets_carry_the_periods_and_the_admitted_set(
@@ -781,7 +780,7 @@ def test_incumbent_reject_skips_a_cohort_with_no_commissioned_year(reference) ->
     )
     cohorts["commissioned_year"] = cohorts["commissioned_year"].astype("Float64")
     cohorts.loc[chiller, "commissioned_year"] = pd.NA
-    source = sets.incumbent_reject(reference, _with_cohorts(dairy, cohorts))
+    source = eligibility.incumbent_reject(reference, _with_cohorts(dairy, cohorts))
     # Only the site-services chiller cohort is left on the condenser class.
     assert source["reject_chiller_condenser"] == pytest.approx(
         0.033661 * 0.027733 * 1.3333, rel=1e-6
@@ -803,7 +802,7 @@ def test_incumbent_reject_reads_blank_shares_as_vintage_capacity_does(reference)
     with pytest.raises(ValueError, match="capacity_share") as lp:
         survival.vintage_capacity(broken, reference.unit)
     with pytest.raises(ValueError, match="capacity_share") as screen_error:
-        sets.incumbent_reject(reference, broken)
+        eligibility.incumbent_reject(reference, broken)
     assert str(screen_error.value) == str(lp.value)
 
 
@@ -819,14 +818,14 @@ def test_eligible_units_applies_the_recovery_screen_as_build_sets_does(
     reference, screen
 ) -> None:
     """``min_viable_scale`` is applied beside ``max_share`` and ``min_duty``, so
-    :func:`sets.eligible_units` and :func:`sets.build_sets` agree on every duty."""
+    :func:`eligibility.eligible_units` and :func:`sets.build_sets` agree on every duty."""
     premise = _real("mvp-minimal")
     model = sets.build_sets(reference, premise, screen, load.PERIOD_YEARS)
-    refused = set(sets.recovery_refusals(reference, premise))
+    refused = set(eligibility.recovery_refusals(reference, premise))
     assert refused
     activity = str(premise.premise_record.iloc[0]["carb3_activity"])
     for duty in model.duties:
-        units = sets.eligible_units(
+        units = eligibility.eligible_units(
             reference, duty, screen.admitted, carb3_activity=activity, premise=premise
         )
         assert not units & refused, duty.key

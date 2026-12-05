@@ -17,9 +17,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from carb3 import build, ledger, survival
+from carb3 import build, ledger, parameters, schema, solve, survival
+from carb3.screen import NO_CAPTURE_HOST_LEG, screen_premise
 from carb3.load import ReferenceTables
-from carb3.sets import Duty, ExportWindow, ModelSets, released_supply
+from carb3.duties import Duty
+from carb3.export import ExportWindow
+from carb3.sets import ModelSets, released_supply
 
 PERIODS: tuple[int, ...] = (2021, 2025, 2030)
 DISCOUNT_RATE = 0.035
@@ -169,22 +172,22 @@ class _Run:
     reference: ReferenceTables
     sets: ModelSets
     model: object
-    result: build.SolveResult
+    result: solve.SolveResult
     tables: ledger.Ledger
 
 
 def _run(reference: ReferenceTables, kilns: frozenset[str], trains: frozenset[str],
          incumbent: str) -> _Run:
     sets = _sets(reference, kilns, trains)
-    sets, _ = build.screen_premise(sets, reference, frozenset({incumbent}))
+    sets, _ = screen_premise(sets, reference, frozenset({incumbent}))
     surviving = survival.surviving_capacity(
         pd.DataFrame([{"unit_id": incumbent, "commissioned_year": 2015, "capacity": 2.0}]),
         reference.unit,
         PERIODS,
     )
-    axis = build.period_axis(PERIODS, DISCOUNT_RATE)
+    axis = parameters.period_axis(PERIODS, DISCOUNT_RATE)
     model = build.build_model(sets, surviving, axis, reference)
-    result = build.solve(model)
+    result = solve.solve(model)
     assert result.termination_condition == "optimal"
     tables = ledger.build_ledger(result, sets, axis, reference)
     return _Run(reference, sets, model, result, tables)
@@ -203,7 +206,7 @@ def _flow(run: _Run, unit_id: str, carrier_id: str, roles: set[str]) -> pd.Serie
     return rows.groupby("period")["flow"].sum().reindex(list(PERIODS), fill_value=0.0)
 
 
-GROSS = {"emission", build.A6_ROLE}
+GROSS = {"emission", schema.A6_ROLE}
 CO2 = ("co2_process", "co2_fuel_fossil", "co2_fuel_biogenic")
 
 
@@ -239,7 +242,7 @@ def test_the_train_activity_is_its_capture_in_mt() -> None:
 def test_the_train_does_not_capture_its_own_reboiler() -> None:
     """Decision 4: a train is never its own host, so its reboiler stack vents."""
     run = _gas_run()
-    own = _flow(run, "ccs", "co2_fuel_fossil", {build.A6_ROLE})
+    own = _flow(run, "ccs", "co2_fuel_fossil", {schema.A6_ROLE})
     assert own.loc[2030] > 0.0
     taken = -_flow(run, "ccs", "co2_fuel_fossil", {"emission_input"})
     hosts = _flow(run, "kiln_gas", "co2_fuel_fossil", GROSS)
@@ -253,10 +256,10 @@ def test_the_train_does_not_capture_its_own_reboiler() -> None:
 
 def test_a_coal_only_works_now_captures() -> None:
     """Coal has no biogenic fraction, so under the blend the train had no biogenic CO₂ to
-    draw and :func:`carb3.build.screen_premise` dropped it. Now it treats the coal kiln and
+    draw and :func:`carb3.screen.screen_premise` dropped it. Now it treats the coal kiln and
     captures the two streams that kiln makes, and nothing biogenic."""
     reference = _reference()
-    sets, drops = build.screen_premise(
+    sets, drops = screen_premise(
         _sets(reference, frozenset({"kiln_coal"}), frozenset({"ccs"})),
         reference,
         frozenset({"kiln_coal"}),
@@ -276,13 +279,13 @@ def test_a_coal_only_works_now_captures() -> None:
 def test_a_train_with_no_host_in_the_model_is_dropped() -> None:
     """``ccs`` is hosted on ``kiln_gas`` only; at a coal-only works it has nothing to treat."""
     reference = _reference(hosts=("kiln_gas",))
-    sets, drops = build.screen_premise(
+    sets, drops = screen_premise(
         _sets(reference, frozenset({"kiln_coal"}), frozenset({"ccs"})),
         reference,
         frozenset({"kiln_coal"}),
     )
     assert [drop.unit_id for drop in drops] == ["ccs"]
-    assert drops[0].leg == build.NO_CAPTURE_HOST_LEG
+    assert drops[0].leg == NO_CAPTURE_HOST_LEG
     assert "kiln_gas" in drops[0].detail
     assert "ccs" not in sets.units
 
@@ -297,9 +300,9 @@ def test_an_unscreened_train_with_no_host_is_held_at_zero() -> None:
         reference.unit,
         PERIODS,
     )
-    model = build.build_model(sets, surviving, build.period_axis(PERIODS, DISCOUNT_RATE),
+    model = build.build_model(sets, surviving, parameters.period_axis(PERIODS, DISCOUNT_RATE),
                               reference)
-    result = build.solve(model)
+    result = solve.solve(model)
     assert result.termination_condition == "optimal"
     z = model.variables["z"].solution.to_pandas()
     assert z.loc["ccs@supply:co2_captured"].abs().max() < TOLERANCE
@@ -338,7 +341,7 @@ def test_the_host_bound_is_one_row_per_host_and_period() -> None:
 
 def test_c14_rows_hold_in_the_returned_solution() -> None:
     run = _gas_run(second_train=True)
-    assert build.check_constraint_rows(run.model, run.result) == ()
+    assert solve.check_constraint_rows(run.model, run.result) == ()
 
 
 def test_captured_streams_stand_in_the_hosts_proportions() -> None:
@@ -489,7 +492,7 @@ def test_the_capture_check_reads_hosts_from_the_data_not_from_the_build() -> Non
     flow = run.tables.unit_flow.copy()
     own = flow[
         (flow["unit_id"] == "ccs") & (flow["carrier_id"] == "co2_fuel_fossil")
-        & (flow["role"] == build.A6_ROLE)
+        & (flow["role"] == schema.A6_ROLE)
     ].set_index("period")["flow"]
     taken = (flow["unit_id"] == "ccs") & (flow["role"] == "emission_input") & (
         flow["carrier_id"] == "co2_fuel_fossil"
@@ -560,7 +563,7 @@ def test_the_screen_keeps_a_train_whose_host_also_draws_its_carrier() -> None:
     io = io[~((io["unit_id"] == "ccs") & io["carrier_id"].isin(
         ["co2_fuel_fossil", "co2_fuel_biogenic"]))]
     reference = dataclasses.replace(reference, unit_input_output=io.reset_index(drop=True))
-    sets, drops = build.screen_premise(
+    sets, drops = screen_premise(
         _sets(reference, frozenset({"kiln_gas"}), frozenset({"ccs"})),
         reference,
         frozenset({"kiln_gas"}),
@@ -587,10 +590,10 @@ def test_an_abatement_unit_with_no_rate_is_held_at_zero() -> None:
         reference.unit,
         PERIODS,
     )
-    model = build.build_model(sets, surviving, build.period_axis(PERIODS, DISCOUNT_RATE),
+    model = build.build_model(sets, surviving, parameters.period_axis(PERIODS, DISCOUNT_RATE),
                               reference)
     assert "C14_unhosted" in model.constraints
-    result = build.solve(model)
+    result = solve.solve(model)
     assert result.termination_condition == "optimal"
     z = model.variables["z"].solution.to_pandas()
     assert z.loc["ccs@supply:co2_captured"].abs().max() < TOLERANCE
@@ -598,11 +601,11 @@ def test_an_abatement_unit_with_no_rate_is_held_at_zero() -> None:
 
 def test_the_screen_drops_an_abatement_unit_with_no_rate() -> None:
     reference = _rateless_reference()
-    _sets_out, drops = build.screen_premise(
+    _sets_out, drops = screen_premise(
         _sets(reference, frozenset({"kiln_gas"}), frozenset({"ccs"})),
         reference,
         frozenset({"kiln_gas"}),
     )
-    assert [(drop.unit_id, drop.leg) for drop in drops] == [("ccs", build.NO_CAPTURE_HOST_LEG)]
+    assert [(drop.unit_id, drop.leg) for drop in drops] == [("ccs", NO_CAPTURE_HOST_LEG)]
     assert "no capture rate" in drops[0].detail
 

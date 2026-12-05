@@ -17,6 +17,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from conftest import MODULE_NAMES
+
 from carb3.__main__ import main as run_carb3
 from carb3.report import __main__ as report_cli
 from carb3.report import render, sankey_data
@@ -318,9 +320,9 @@ def test_data_cannot_close_the_script_element() -> None:
 
 
 def test_the_report_package_imports_no_model_code() -> None:
-    """It reads the ledger's parquet; it is not a sixth module and must not grow into one."""
+    """It reads the ledger's parquet and must not grow into model code."""
     package = Path(render.__file__).parent
-    forbidden = {"carb3.build", "carb3.sets", "carb3.load", "carb3.survival", "carb3.ledger"}
+    forbidden = {f"carb3.{name}" for name in MODULE_NAMES}
     for path in package.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):

@@ -1,8 +1,7 @@
 """The site report: one self-contained HTML page per solved premise.
 
-**Not model code, and not a sixth module.** The package docstring fixes the model at five
-modules; this reads only the parquet ledger they write and imports nothing from ``build``,
-``sets`` or ``load``. Like ``carb3.__main__``, it is wiring: here, between the ledger and a
+**Not model code.** This reads only the parquet ledger the model modules write and imports
+none of them (``tests/test_report.py`` holds that). Like ``carb3.__main__``, it is wiring: here, between the ledger and a
 browser.
 
 ``sankey_data``

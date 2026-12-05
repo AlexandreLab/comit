@@ -22,7 +22,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from carb3 import build, ledger, survival
+from carb3 import balance, build, cap_tracing, ledger, parameters, schema, solve, survival
+from carb3.screen import screen_premise
 from carb3.load import (
     PERIOD_YEARS,
     AdmissionScreen,
@@ -31,15 +32,9 @@ from carb3.load import (
     load_reference_tables,
     screen_units,
 )
-from carb3.sets import (
-    ModelSets,
-    build_sets,
-    diagnose_start_year_shortfall,
-    diagnose_unservable_duties,
-    incumbent_reject,
-    recovery_units,
-    released_supply,
-)
+from carb3.diagnose import diagnose_start_year_shortfall, diagnose_unservable_duties
+from carb3.eligibility import incumbent_reject, recovery_units
+from carb3.sets import build_sets, ModelSets, released_supply
 from carb3.sets import model_units as sets_model_units
 
 #: The three premises that solve on the reference tables as they stand today.
@@ -69,7 +64,7 @@ class Run:
     premise_id: str
     sets: ModelSets
     model: object
-    result: build.SolveResult
+    result: solve.SolveResult
     tables: ledger.Ledger
 
 
@@ -89,9 +84,9 @@ def screen(reference: ReferenceTables) -> AdmissionScreen:
 
 
 @pytest.fixture(scope="session")
-def axis(reference: ReferenceTables) -> build.PeriodAxis:
-    rate = build._scalar_parameter(reference, "discount_rate")
-    return build.period_axis(PERIOD_YEARS, rate)
+def axis(reference: ReferenceTables) -> parameters.PeriodAxis:
+    rate = parameters.scalar_parameter(reference, "discount_rate")
+    return parameters.period_axis(PERIOD_YEARS, rate)
 
 
 def _incumbents(reference: ReferenceTables, premise) -> frozenset[str]:
@@ -107,7 +102,7 @@ def _screened_sets(reference: ReferenceTables, premise, screen: AdmissionScreen)
     """``build_sets`` then the per-premise screen, in the order ``run_premise`` runs them, so
     every model built here holds the unit set the command line would."""
     sets = build_sets(reference, premise, screen, PERIOD_YEARS)
-    sets, _ = build.screen_premise(sets, reference, _incumbents(reference, premise))
+    sets, _ = screen_premise(sets, reference, _incumbents(reference, premise))
     return sets
 
 
@@ -115,14 +110,14 @@ def _solve(
     premise_id: str,
     reference: ReferenceTables,
     screen: AdmissionScreen,
-    axis: build.PeriodAxis,
+    axis: parameters.PeriodAxis,
 ) -> Run:
     premise = load_premise_tables(premise_id)
     sets = _screened_sets(reference, premise, screen)
     vintages = survival.vintage_capacity(premise, reference.unit)
     surviving = survival.surviving_capacity(vintages, reference.unit, PERIOD_YEARS)
     model = build.build_model(sets, surviving, axis, reference)
-    result = build.solve(model)
+    result = solve.solve(model)
     tables = (
         ledger.build_ledger(result, sets, axis, reference)
         if result.solution is not None
@@ -133,7 +128,7 @@ def _solve(
 
 @pytest.fixture(scope="session")
 def runs(
-    reference: ReferenceTables, screen: AdmissionScreen, axis: build.PeriodAxis
+    reference: ReferenceTables, screen: AdmissionScreen, axis: parameters.PeriodAxis
 ) -> dict[str, Run]:
     return {
         premise_id: _solve(premise_id, reference, screen, axis)
@@ -149,7 +144,7 @@ def runs(
 def test_the_screen_leaves_every_objective_where_it_was(
     reference: ReferenceTables,
     screen: AdmissionScreen,
-    axis: build.PeriodAxis,
+    axis: parameters.PeriodAxis,
     runs: dict[str, Run],
     premise_id: str,
 ) -> None:
@@ -161,7 +156,7 @@ def test_the_screen_leaves_every_objective_where_it_was(
     sets = build_sets(reference, premise, screen, PERIOD_YEARS)
     vintages = survival.vintage_capacity(premise, reference.unit)
     surviving = survival.surviving_capacity(vintages, reference.unit, PERIOD_YEARS)
-    unscreened = build.solve(build.build_model(sets, surviving, axis, reference))
+    unscreened = solve.solve(build.build_model(sets, surviving, axis, reference))
     assert unscreened.termination_condition == "optimal"
     assert runs[premise_id].result.objective == pytest.approx(
         unscreened.objective, rel=TOLERANCE
@@ -182,7 +177,7 @@ def test_the_screen_drops_the_steelworks_gas_chps_where_no_steelworks_is(
     join withholds it for that reason (note 20 item 79)."""
     premise = load_premise_tables(premise_id)
     sets = build_sets(reference, premise, screen, PERIOD_YEARS)
-    screened, drops = build.screen_premise(sets, reference, _incumbents(reference, premise))
+    screened, drops = screen_premise(sets, reference, _incumbents(reference, premise))
     by_unit = {drop.unit_id: drop for drop in drops}
     expected = {"chp_bfg_gas_turbine", "chp_cog_gas_turbine"}
     if premise_id == "mvp-dairy":
@@ -270,7 +265,7 @@ def test_the_cement_works_gains_no_released_column(runs: dict[str, Run]) -> None
 @pytest.mark.parametrize("premise_id", ["mvp-minimal", "mvp-dairy"])
 def test_the_lift_heat_pump_runs_and_lowers_the_objective(
     reference: ReferenceTables,
-    axis: build.PeriodAxis,
+    axis: parameters.PeriodAxis,
     runs: dict[str, Run],
     premise_id: str,
 ) -> None:
@@ -295,7 +290,7 @@ def test_the_lift_heat_pump_runs_and_lowers_the_objective(
     assert "heat_60_100" not in without.released
     vintages = survival.vintage_capacity(premise, reference.unit)
     surviving = survival.surviving_capacity(vintages, reference.unit, PERIOD_YEARS)
-    before = build.solve(build.build_model(without, surviving, axis, reference))
+    before = solve.solve(build.build_model(without, surviving, axis, reference))
     assert before.termination_condition == "optimal"
     assert run.result.objective < before.objective - TOLERANCE
 
@@ -312,12 +307,12 @@ def test_c13_tracks_the_banned_coal_boilers_reject_heat_at_the_dairy(
     boiler house; so C13 (a cap is not routed through a consumer) traces that boiler's
     energy."""
     sets = runs["mvp-dairy"].sets
-    units = sorted({pair.unit_id for pair in build._dispatch_pairs(sets)})
-    terms = build._balance_terms(
-        reference, units, sets.periods, build._carrier_facts(reference), build._supplied(sets)
+    units = sorted({pair.unit_id for pair in balance.dispatch_pairs(sets)})
+    terms = balance.balance_terms(
+        reference, units, sets.periods, parameters.carrier_facts(reference), balance.supplied(sets)
     )
-    parts = build._balance_parts(terms, len(sets.periods))
-    tracking = build.c13_tracking(sets, reference, parts)
+    parts = balance.balance_parts(terms, len(sets.periods))
+    tracking = cap_tracing.c13_tracking(sets, reference, parts)
     assert {unit for unit, _duty in tracking.capped} >= {"boiler_lt_coal"}
     assert tracking.traced == ("boiler_lt_coal",)
     assert "tr_in" in runs["mvp-dairy"].model.variables
@@ -383,18 +378,18 @@ def test_the_dairy_economiser_built_below_its_min_viable_scale_is_reported(
 @pytest.mark.parametrize("premise_id", SOLVING_PREMISES)
 def test_c13_leaves_todays_objectives_where_they_were(
     reference: ReferenceTables,
-    axis: build.PeriodAxis,
+    axis: parameters.PeriodAxis,
     runs: dict[str, Run],
     premise_id: str,
     monkeypatch,
 ) -> None:
     """No premise uses a routed cap today (the coal boiler never pays), so C13 must not move
     any objective. Compared against the same sets built with C13 switched off."""
-    monkeypatch.setattr(build, "_add_c13", lambda *a, **k: None)
+    monkeypatch.setattr(build, "add_c13", lambda *a, **k: None)
     premise = load_premise_tables(premise_id)
     vintages = survival.vintage_capacity(premise, reference.unit)
     surviving = survival.surviving_capacity(vintages, reference.unit, PERIOD_YEARS)
-    off = build.solve(build.build_model(runs[premise_id].sets, surviving, axis, reference))
+    off = solve.solve(build.build_model(runs[premise_id].sets, surviving, axis, reference))
     assert runs[premise_id].result.objective == pytest.approx(off.objective, rel=TOLERANCE)
 
 
@@ -410,7 +405,7 @@ def test_the_screen_drops_nothing_at_the_cement_works(
     duties and candidate units) drops anything new."""
     premise = load_premise_tables("mvp-cement")
     sets = build_sets(reference, premise, screen, PERIOD_YEARS)
-    screened, drops = build.screen_premise(sets, reference, _incumbents(reference, premise))
+    screened, drops = screen_premise(sets, reference, _incumbents(reference, premise))
     assert drops == ()
     assert screened == sets
     assert not {drop.reason for drop in sets.eligibility_dropped} & {"min_viable_scale"}
@@ -556,7 +551,7 @@ def test_mvp_cement_kilns_and_the_capture_train_take_a_supply_column(
     assert "cement" not in sets.supply
 
     supply_columns = {
-        pair.unit_id for pair in build._dispatch_pairs(sets) if pair.duty_key is None
+        pair.unit_id for pair in balance.dispatch_pairs(sets) if pair.duty_key is None
     }
     assert supply_columns == {"kiln_dry_coal", "kiln_dry_gas", "ccs_amine"}
 
@@ -676,7 +671,7 @@ def test_c8_closes_at_every_carrier_node_in_every_period(
     says ``optimal``.
     """
     run = runs[premise_id]
-    violations = build.check_constraint_rows(run.model, run.result, TOLERANCE)
+    violations = solve.check_constraint_rows(run.model, run.result, TOLERANCE)
     assert violations == (), f"{premise_id}: {violations}"
 
     # ...and there are C8 rows to have checked. An empty constraint set also passes the
@@ -726,11 +721,11 @@ def test_unit_flow_sums_to_the_carrier_mix(runs: dict[str, Run], premise_id: str
     # carrier_mix splits a unit's flow by sign after summing its roles, so the capture
     # train's draw and its own A6 row on co2_fuel_fossil net before the split. Do the same.
     c8_side = (
-        flow[flow["role"] != ledger.DUTY_OUTPUT_ROLE]
+        flow[flow["role"] != schema.DUTY_OUTPUT_ROLE]
         .groupby(["unit_id", "carrier_id", "period"], as_index=False)["flow"]
         .sum()
     )
-    duty_side = flow[flow["role"] == ledger.DUTY_OUTPUT_ROLE]
+    duty_side = flow[flow["role"] == schema.DUTY_OUTPUT_ROLE]
     produced = c8_side[c8_side["flow"] > 0].groupby(["carrier_id", "period"])["flow"].sum()
     consumed = -c8_side[c8_side["flow"] < 0].groupby(["carrier_id", "period"])["flow"].sum()
     dispatched = duty_side.groupby(["carrier_id", "period"])["flow"].sum()
@@ -759,10 +754,10 @@ def test_unit_flow_keeps_a_derived_emission_apart_from_a_declared_one(
     ccs = flow[(flow["unit_id"] == "ccs_amine") & (flow["carrier_id"] == "co2_fuel_fossil")]
     by_role = ccs.groupby("role")["flow"].sum()
     assert by_role["emission_input"] < 0.0
-    assert by_role[build.A6_ROLE] > 0.0
+    assert by_role[schema.A6_ROLE] > 0.0
 
     kiln = flow[(flow["unit_id"] == "kiln_dry_gas") & (flow["period"] == 2050)]
-    assert set(kiln["role"]) >= {"primary_output", "fuel_input", "emission", build.A6_ROLE}
+    assert set(kiln["role"]) >= {"primary_output", "fuel_input", "emission", schema.A6_ROLE}
 
 
 def test_the_cement_train_takes_ninety_percent_of_each_stream_its_kiln_makes(
@@ -778,7 +773,7 @@ def test_the_cement_train_takes_ninety_percent_of_each_stream_its_kiln_makes(
             flow[
                 (flow["unit_id"] == "kiln_dry_gas")
                 & (flow["carrier_id"] == carrier_id)
-                & flow["role"].isin(["emission", build.A6_ROLE])
+                & flow["role"].isin(["emission", schema.A6_ROLE])
             ]
             .groupby("period")["flow"]
             .sum()
@@ -881,10 +876,10 @@ def test_the_problem_is_sparse_not_dense(runs: dict[str, Run], premise_id: str) 
     # whose output another unit draws (``released``), counted once where they coincide.
     pairs = sum(
         len(sets.eligible[duty.key] & sets.units) for duty in sets.duties
-    ) + sum(len(units) for units in build._z_release_columns(sets).values())
+    ) + sum(len(units) for units in balance.z_release_columns(sets).values())
     assert run.model.variables["z"].size == pairs * periods
 
-    model_units = {pair.unit_id for pair in build._dispatch_pairs(sets)}
+    model_units = {pair.unit_id for pair in balance.dispatch_pairs(sets)}
     # Two copies of "which units the LP holds" (sets.py cannot import build.py); one answer.
     assert model_units == set(sets_model_units(sets))
     # z^host of C14 (a capture train treats its hosts' flue gas): one column per (train,
@@ -1050,7 +1045,7 @@ def _pump_share(run: Run) -> float:
 
 
 def test_carbon_off_inverts_the_boiler_versus_heat_pump_ranking(
-    reference: ReferenceTables, screen: AdmissionScreen, axis: build.PeriodAxis
+    reference: ReferenceTables, screen: AdmissionScreen, axis: parameters.PeriodAxis
 ) -> None:
     """§4.2's contest, run as the two-unit contest §4.2 actually describes.
 
@@ -1081,7 +1076,7 @@ def test_carbon_off_inverts_the_boiler_versus_heat_pump_ranking(
         vintages = survival.vintage_capacity(premise, source.unit)
         surviving = survival.surviving_capacity(vintages, source.unit, PERIOD_YEARS)
         model = build.build_model(sets, surviving, axis, source)
-        result = build.solve(model)
+        result = solve.solve(model)
         return Run(
             "mvp-minimal", sets, model, result,
             ledger.build_ledger(result, sets, axis, source),
@@ -1104,7 +1099,7 @@ def test_carbon_off_inverts_the_boiler_versus_heat_pump_ranking(
 
 
 def test_carbon_off_switches_the_premise_to_on_site_generation_not_to_the_boiler(
-    reference: ReferenceTables, screen: AdmissionScreen, axis: build.PeriodAxis
+    reference: ReferenceTables, screen: AdmissionScreen, axis: parameters.PeriodAxis
 ) -> None:
     """**On-site generation is live in this slice, and note 21 says three times that it is not.**
 
@@ -1280,7 +1275,7 @@ def test_the_carbon_term_equals_the_disposal_charge_less_the_biogenic_credit(
             flow[
                 flow["unit_id"].isin(host_ids)
                 & (flow["carrier_id"] == carrier_id)
-                & flow["role"].isin(["emission", build.A6_ROLE])
+                & flow["role"].isin(["emission", schema.A6_ROLE])
             ]
             .groupby("period")["flow"]
             .sum()
@@ -1288,7 +1283,7 @@ def test_the_carbon_term_equals_the_disposal_charge_less_the_biogenic_credit(
             .fillna(0.0)
         )
         assert (captured <= nu * made + TOLERANCE).all(), (unit_id, carrier_id)
-        credit = credit + captured * build.CARBON_UNIT_CONVERSION * price
+        credit = credit + captured * parameters.CARBON_UNIT_CONVERSION * price
 
     assert (carbon - (charged - credit)).abs().max() < TOLERANCE
     # The premise that pays for the leg above: without it this test cannot tell a correct
@@ -1393,7 +1388,7 @@ def test_the_tariff_override_reprices_the_export_and_says_so(tmp_path: Path, cap
 def _cement_with_export(
     reference: ReferenceTables,
     screen: AdmissionScreen,
-    axis: build.PeriodAxis,
+    axis: parameters.PeriodAxis,
     tariff: float,
 ) -> Run:
     """``mvp-cement`` solved at a stated CO₂ transport tariff.
@@ -1411,14 +1406,14 @@ def _cement_with_export(
     vintages = survival.vintage_capacity(premise, reference.unit)
     surviving = survival.surviving_capacity(vintages, reference.unit, PERIOD_YEARS)
     model = build.build_model(sets, surviving, axis, reference, tariff)
-    result = build.solve(model)
+    result = solve.solve(model)
     tables = ledger.build_ledger(result, sets, axis, reference, tariff)
     return Run("mvp-cement", sets, model, result, tables)
 
 
 @pytest.fixture(scope="session")
 def cement_exporting(
-    reference: ReferenceTables, screen: AdmissionScreen, axis: build.PeriodAxis
+    reference: ReferenceTables, screen: AdmissionScreen, axis: parameters.PeriodAxis
 ) -> Run:
     return _cement_with_export(reference, screen, axis, -1000.0)
 
@@ -1507,7 +1502,7 @@ def test_c8_still_closes_at_every_node_with_the_export_term(cement_exporting: Ru
     and the residual is computed against the returned solution, so a carrier node whose
     export term carries the wrong sign is caught even when HiGHS reports ``optimal``.
     """
-    violations = build.check_constraint_rows(
+    violations = solve.check_constraint_rows(
         cement_exporting.model, cement_exporting.result
     )
     assert violations == ()
@@ -1536,11 +1531,11 @@ def test_export_unit_cost_is_the_tariff_less_the_export_price(
     For ``co2_captured`` there is no ``export_price``, so the cost is the tariff alone and
     the objective term is positive — the site pays to be rid of it.
     """
-    cost = build.export_unit_cost(reference, "co2_captured", PERIOD_YEARS)
+    cost = parameters.export_unit_cost(reference, "co2_captured", PERIOD_YEARS)
     assert cost == [pytest.approx(40.0)] * len(PERIOD_YEARS), (
         "the synthetic co2_transport_tariff is £40/t flat across the horizon"
     )
-    assert build.export_unit_cost(reference, "co2_captured", PERIOD_YEARS, 62.5) == [
+    assert parameters.export_unit_cost(reference, "co2_captured", PERIOD_YEARS, 62.5) == [
         pytest.approx(62.5)
     ] * len(PERIOD_YEARS)
 
@@ -1548,13 +1543,13 @@ def test_export_unit_cost_is_the_tariff_less_the_export_price(
 def test_an_export_with_no_price_at_all_fails_loud(reference: ReferenceTables) -> None:
     """The screen is the guard, and this is what happens if something gets past it.
 
-    ``carb3.sets.export_windows`` refuses an unpriced carrier, so this path should be
+    ``carb3.export.export_windows`` refuses an unpriced carrier, so this path should be
     unreachable. It raises rather than returning zeros because a zero-cost export is free
     disposal, and a silent zero is the failure the §3.2 screen exists to prevent one table
     earlier.
     """
     with pytest.raises(ValueError, match="unpriced export is free disposal"):
-        build.export_unit_cost(reference, "clinker", PERIOD_YEARS)
+        parameters.export_unit_cost(reference, "clinker", PERIOD_YEARS)
 
 
 def test_mvp_cement_known_activity_matches_the_throughput_that_sizes_its_duties() -> None:

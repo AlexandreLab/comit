@@ -23,6 +23,7 @@ Owed by T8's reporting paths.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,30 +31,47 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from carb3.build import (
-    CARBON_UNIT_CONVERSION,
-    PRIMARY_OUTPUT_ROLE,
+from carb3.balance import (
     SUPPLY_PREFIX,
-    PeriodAxis,
-    SolveResult,
-    _annuity_factor,
-    _balance_terms,
-    _carrier_facts,
-    _dispatch_pairs,
-    _release_coordinate,
-    _scalar_parameter,
-    _scenario_series,
-    _supplied,
-    _unit_parameters,
+    BalanceTerms,
+    release_coordinate,
+)
+from carb3.capture import (
     CaptureLink,
     biogenic_capture_links,
-    capture_links,
     capture_rates,
     captured_flows,
-    export_unit_cost,
 )
+from carb3.inputs import ModelInputs, prepare_inputs
 from carb3.load import AdmissionScreen, ReferenceTables, UnitDrop
-from carb3.sets import EligibilityDrop, ModelSets, recovery_units
+from carb3.parameters import (
+    CARBON_UNIT_CONVERSION,
+    PeriodAxis,
+    annuity_factor,
+    export_unit_cost,
+    scalar_parameter,
+    scenario_series,
+)
+from carb3.schema import (
+    DUTY_OUTPUT_ROLE,
+    EMISSION_INPUT_ROLE,
+    GROSS_EMISSION_ROLES,
+    PRIMARY_OUTPUT_ROLE,
+)
+from carb3.eligibility import EligibilityDrop, recovery_units
+from carb3.sets import ModelSets
+from carb3.solve import SolveResult
+from carb3.variables import (
+    VAR_BUILT,
+    VAR_CAPACITY,
+    VAR_DISPATCH,
+    VAR_DISPOSAL,
+    VAR_EXPORT,
+    VAR_HOST_TREATED,
+    VAR_IMPORT,
+    VAR_SURVIVING,
+    VARIABLE_DIMENSION,
+)
 
 #: The objective's five live terms, in §5.4's order. ``Z^infra``, ``Z^net`` and
 #: ``Z^strand`` are out of the slice (§2.1) and carry no row rather than a row of zeros.
@@ -62,11 +80,6 @@ from carb3.sets import EligibilityDrop, ModelSets, recovery_units
 #: to a pipeline is a cost. At the cement works it is a cost.
 COST_TERMS: tuple[str, ...] = ("capex", "opex", "fuel", "carbon", "export")
 
-#: The role ``unit_flow`` files a unit's output to a duty under. It is not a
-#: ``unit_input_output`` role: C1 (duty satisfaction) settles it, not C8 (carrier balance),
-#: and the carrier is the one the duty is on, which C10 (heat grade cascade) lets differ
-#: from the unit's declared primary output — a grade-3 boiler serving a grade-2 duty.
-DUTY_OUTPUT_ROLE: str = "duty_output"
 
 #: What :func:`write_parquet` writes, and the order it returns the paths in.
 LEDGER_TABLES: tuple[str, ...] = (
@@ -159,7 +172,7 @@ def check_recovery_scale(
     """Every (recovery unit, period) whose new capacity is positive and below its
     ``min_viable_scale``, read from the ledger's ``build`` table (§5.7, check 5).
 
-    A recovery unit is one drawing a reject source class (:func:`carb3.sets.recovery_units`);
+    A recovery unit is one drawing a reject source class (:func:`carb3.eligibility.recovery_units`);
     one with a blank ``min_viable_scale`` has no floor to fall below. A report, never an
     exception: the run stays solved and the objective is what the LP found.
     """
@@ -199,7 +212,7 @@ class RunReport:
     #: unit's ``min_viable_scale``. Written to its own table because the unit stays admitted:
     #: ``screen_dropped`` is per unit, this is per process.
     eligibility_dropped: tuple[EligibilityDrop, ...] = ()
-    #: Units :func:`carb3.build.screen_premise` dropped at this premise, because an input
+    #: Units :func:`carb3.screen.screen_premise` dropped at this premise, because an input
     #: could be neither imported nor made here. Written beside the §3.2 screen's list in
     #: ``screen_dropped.parquet`` under their own leg.
     premise_dropped: tuple[UnitDrop, ...] = ()
@@ -225,7 +238,7 @@ def build_ledger(
     contract is to sum to the reported objective — cannot be computed at all.
 
     Raises on a result with no solution: a non-optimal solve is reported by
-    :func:`carb3.build.solve` and has no pathway to decompose (§5.2).
+    :func:`carb3.solve.solve` and has no pathway to decompose (§5.2).
     """
     if result.solution is None:
         raise ValueError(
@@ -239,27 +252,20 @@ def build_ledger(
             f"the period axis {axis.years} does not match the model sets' periods {periods}"
         )
 
-    pairs = _dispatch_pairs(sets)
-    model_units = sorted({pair.unit_id for pair in pairs})
-    parameters = _unit_parameters(reference, model_units)
-    carrier_facts = _carrier_facts(reference)
-    supplied = _supplied(sets)
-    terms = _balance_terms(reference, model_units, periods, carrier_facts, supplied)
+    inputs = prepare_inputs(sets, reference)
+    pairs = inputs.pairs
+    model_units = list(inputs.model_units)
+    carrier_facts = inputs.carrier_facts
+    terms = inputs.terms
+    links = inputs.links
 
-    solution = result.solution
-    z = _series(solution, "z", "dispatch", periods)
-    n = _series(solution, "n", "unit", periods)
-    a = _series(solution, "a", "unit", periods)
-    e = _series(solution, "e", "unit", periods)
-    m = _series(solution, "m", "carrier", periods)
-    d = _series(solution, "d", "carrier", periods)
-    x = _series(solution, "x", "carrier", periods)
+    solved = _read_solution(result.solution, periods)
+    z, n, a, e = solved.dispatch, solved.built, solved.capacity, solved.surviving
+    m, d, x, treated = solved.imports, solved.disposal, solved.exports, solved.host_treated
 
     activity = _activity_by_unit(pairs, z, model_units, periods)
     # C14 (a capture train treats its hosts' flue gas): Γ_{u,c,t} from the solved z^host,
     # through the same links the LP was built from.
-    links = capture_links(reference, model_units, terms)
-    treated = _series(solution, "z_host", "capture", periods)
     captured = captured_flows(links, treated, len(periods))
     # Each unit's net C8 flow per carrier, with every role scaled by the variable C8 scales it
     # by: a primary output by the unit's z° column, everything else by total activity.
@@ -285,10 +291,7 @@ def build_ledger(
     disposal = _disposal_table(reference, carrier_facts, d, periods)
     carrier_mix = _carrier_mix_table(c8_flow, carrier_facts, m, d, x, dispatch, periods)
     unit_flow = _unit_flow_table(terms, carrier_facts, activity, pairs, z, periods, captured)
-    cost_by_term = _cost_table(
-        reference, axis, periods, model_units, parameters, carrier_facts, a, e, m, d, x,
-        links, treated, tariff_override,
-    )
+    cost_by_term = _cost_table(reference, axis, inputs, solved, tariff_override)
     return Ledger(
         cost_by_term=cost_by_term,
         carrier_mix=carrier_mix,
@@ -332,7 +335,7 @@ def write_parquet(ledger: Ledger, report: RunReport, out_dir: Path) -> tuple[Pat
     G1 (single-premise wall clock) measurement, the solver status and the objective –
     ``screen_dropped.parquet``, the §3.2 screen's work list, which is the table note 20
     records, followed by this premise's ``unreachable_input`` and ``no_capture_host`` drops
-    (:func:`carb3.build.screen_premise`). Those are not data defects: the unit is sound and
+    (:func:`carb3.screen.screen_premise`). Those are not data defects: the unit is sound and
     was offered to a site that cannot fuel it, so a reader building note 20's list filters
     them out on ``leg``; ``n_units_dropped`` counts the §3.2 screen's units only and
     ``n_units_dropped_at_premise`` these. The eleventh is
@@ -424,9 +427,37 @@ def write_parquet(ledger: Ledger, report: RunReport, out_dir: Path) -> tuple[Pat
 # --------------------------------------------------------------------------------------
 
 
-def _series(
-    solution: xr.Dataset, name: str, dimension: str, periods: tuple[int, ...]
-) -> dict[str, np.ndarray]:
+@dataclass(frozen=True)
+class _Solved:
+    """The solved variables, each as ``coordinate -> values over the periods``.
+
+    A variable the model never declared is an empty mapping; see :func:`_series`.
+    """
+
+    dispatch: dict[str, np.ndarray]
+    built: dict[str, np.ndarray]
+    capacity: dict[str, np.ndarray]
+    surviving: dict[str, np.ndarray]
+    imports: dict[str, np.ndarray]
+    disposal: dict[str, np.ndarray]
+    exports: dict[str, np.ndarray]
+    host_treated: dict[str, np.ndarray]
+
+
+def _read_solution(solution: xr.Dataset, periods: tuple[int, ...]) -> _Solved:
+    return _Solved(
+        dispatch=_series(solution, VAR_DISPATCH, periods),
+        built=_series(solution, VAR_BUILT, periods),
+        capacity=_series(solution, VAR_CAPACITY, periods),
+        surviving=_series(solution, VAR_SURVIVING, periods),
+        imports=_series(solution, VAR_IMPORT, periods),
+        disposal=_series(solution, VAR_DISPOSAL, periods),
+        exports=_series(solution, VAR_EXPORT, periods),
+        host_treated=_series(solution, VAR_HOST_TREATED, periods),
+    )
+
+
+def _series(solution: xr.Dataset, name: str, periods: tuple[int, ...]) -> dict[str, np.ndarray]:
     """One solved variable as ``coordinate -> values over the periods``.
 
     A variable the model never declared — ``e`` at a greenfield premise, ``d`` where no
@@ -444,6 +475,7 @@ def _series(
     """
     if name not in solution:
         return {}
+    dimension = VARIABLE_DIMENSION[name]
     array = solution[name]
     if dimension not in array.dims:
         return {}
@@ -569,7 +601,7 @@ def _disposal_table(
             columns=["carrier_id", "period", "quantity", "carbon_charge", "carbon_price",
                      "carbon_cost"]
         )
-    carbon_price = _scenario_series(reference, "carbon_price", None, periods)
+    carbon_price = scenario_series(reference, "carbon_price", None, periods)
     records = []
     for carrier_id in sorted(d):
         values = d[carrier_id]
@@ -608,7 +640,7 @@ def _role_activity(
     """The solved variable C8 scales a (unit, carrier, role) term by: the unit's z° column on
     the carrier for a primary output, its total activity for every other role."""
     if role == PRIMARY_OUTPUT_ROLE:
-        return _column(z, _release_coordinate(unit_id, carrier_id), n_periods)
+        return _column(z, release_coordinate(unit_id, carrier_id), n_periods)
     return activity.get(unit_id, np.zeros(n_periods))
 
 
@@ -626,7 +658,7 @@ def _carrier_mix_table(
     ``produced`` and ``consumed`` are the C8 (carrier balance) coefficient set read with the
     solved activity — the positive and negative halves separately, so a carrier a unit both
     makes and burns is legible rather than netted. ``net`` is C8's own residual and is zero
-    at every node the constraint covers; :func:`carb3.build.check_constraint_rows` proves
+    at every node the constraint covers; :func:`carb3.solve.check_constraint_rows` proves
     that against the built matrix, and this column is the same statement in the output.
 
     ``dispatched`` is the duty side, which C8 never sees: a duty carrier is settled by C1
@@ -683,7 +715,7 @@ def _carrier_mix_table(
 
 
 def _unit_flow_table(
-    terms: dict[str, dict[str, dict[str, np.ndarray]]],
+    terms: BalanceTerms,
     carrier_facts,
     activity: dict[str, np.ndarray],
     pairs,
@@ -697,7 +729,7 @@ def _unit_flow_table(
     constraint was built from, by role, times the solved activity: a fuel or auxiliary
     draw, a reject, a declared or A6-derived emission, and the primary output of a D16
     (internal product) supplier such as the kiln's clinker. **C1's side** — the solved
-    z_{u,q,t} summed per unit and duty carrier, under :data:`DUTY_OUTPUT_ROLE`; a
+    z_{u,q,t} summed per unit and duty carrier, under :data:`carb3.schema.DUTY_OUTPUT_ROLE`; a
     ``primary_output`` coefficient is 1 on every row of ``unit_input_output``, so this is
     also the unit's primary output, re-labelled to the carrier the duty is on.
 
@@ -723,7 +755,7 @@ def _unit_flow_table(
                 key = (unit_id, carrier_id, role)
                 series[key] = series.get(key, np.zeros(n_periods)) + flow
     for (train, carrier_id), values in (captured or {}).items():
-        key = (train, carrier_id, "emission_input")
+        key = (train, carrier_id, EMISSION_INPUT_ROLE)
         series[key] = series.get(key, np.zeros(n_periods)) - values
     for pair in pairs:
         if pair.duty_key is None:
@@ -759,17 +791,8 @@ def _unit_flow_table(
 def _cost_table(
     reference: ReferenceTables,
     axis: PeriodAxis,
-    periods: tuple[int, ...],
-    model_units: list[str],
-    parameters,
-    carrier_facts,
-    a: dict[str, np.ndarray],
-    e: dict[str, np.ndarray],
-    m: dict[str, np.ndarray],
-    d: dict[str, np.ndarray],
-    x: dict[str, np.ndarray],
-    links: tuple[CaptureLink, ...] = (),
-    treated: dict[str, np.ndarray] | None = None,
+    inputs: ModelInputs,
+    solved: _Solved,
     tariff_override: float | None = None,
 ) -> pd.DataFrame:
     """Z^capex, Z^opex, Z^fuel, Z^carbon and Z^exp by period, undiscounted and discounted.
@@ -782,33 +805,37 @@ def _cost_table(
 
     §5.4's biogenic credit nets off the carbon term: 10⁻³ π_t Σ Γ_{u,c,t} over the
     ``zero_rated`` carriers, with Γ read from the solved z^host through the same links the
-    objective was built from. Both sides read :func:`carb3.build.biogenic_capture_links`, so a
+    objective was built from. Both sides read :func:`carb3.capture.biogenic_capture_links`, so a
     ledger that dropped the credit could not still sum to the reported objective.
     """
-    rate = _scalar_parameter(reference, "discount_rate")
+    periods = inputs.periods
+    parameters = inputs.parameters
+    carrier_facts = inputs.carrier_facts
+    a, e, m, d, x = solved.capacity, solved.surviving, solved.imports, solved.disposal, solved.exports
+    rate = scalar_parameter(reference, "discount_rate")
     n_periods = len(periods)
 
     capex = np.zeros(n_periods)
     opex = np.zeros(n_periods)
-    for unit_id in model_units:
+    for unit_id in inputs.model_units:
         available = _column(a, unit_id, n_periods)
         surviving = _column(e, unit_id, n_periods)
         unit = parameters[unit_id]
-        capex += (available - surviving) * unit.kappa * _annuity_factor(rate, unit.lifetime)
+        capex += (available - surviving) * unit.kappa * annuity_factor(rate, unit.lifetime)
         opex += available * unit.phi
 
     fuel = np.zeros(n_periods)
     for carrier_id, imported in m.items():
-        prices = np.array(_scenario_series(reference, "import_price", carrier_id, periods))
+        prices = np.array(scenario_series(reference, "import_price", carrier_id, periods))
         fuel += imported * prices
 
-    carbon_price = np.array(_scenario_series(reference, "carbon_price", None, periods))
+    carbon_price = np.array(scenario_series(reference, "carbon_price", None, periods))
     carbon = np.zeros(n_periods)
     for carrier_id, vented in d.items():
         if carrier_facts[carrier_id].carbon_charge == "charged":
             carbon += vented * CARBON_UNIT_CONVERSION * carbon_price
-    credited = biogenic_capture_links(links, carrier_facts)
-    for values in captured_flows(credited, treated or {}, n_periods).values():
+    credited = biogenic_capture_links(inputs.links, carrier_facts)
+    for values in captured_flows(credited, solved.host_treated, n_periods).values():
         carbon -= values * CARBON_UNIT_CONVERSION * carbon_price
 
     export = np.zeros(n_periods)
@@ -894,12 +921,12 @@ def check_capture(
     if by_host is None or len(by_host) == 0:
         return ()
     gross = (
-        flow[flow["role"].isin(["emission", "emission_derived"])]
+        flow[flow["role"].isin(list(GROSS_EMISSION_ROLES))]
         .groupby(["unit_id", "carrier_id", "period"])["flow"]
         .sum()
     )
     taken = (
-        -flow[(flow["role"] == "emission_input") & flow["unit_id"].isin(list(rates))]
+        -flow[(flow["role"] == EMISSION_INPUT_ROLE) & flow["unit_id"].isin(list(rates))]
         .groupby(["unit_id", "carrier_id", "period"])["flow"]
         .sum()
     )
