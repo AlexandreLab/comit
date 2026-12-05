@@ -1,5 +1,7 @@
 # A capture train takes a fraction of each stream: the plan
 
+> **Status (2026-12-05):** Built 2026-10-07 (Tasks 1 to 3), re-solved 2026-10-12 (Task 4): `mvp-cement` now captures 0.511187 Mt/yr from 2035 at an objective of £3,640.0994m. Section 1 is the model as it stood before the build, section 6 is the estimate made before the solve, and every `file:line` citation in the plan is as at `369d051`, before the build moved the code.
+
 *Written 2026-10-07. Answers [note 20](20_reference_data_open_questions.md) item 57, whose
 "Decided 2026-10-07" line chose per-stream capture rates over a train authored per premise.
 Measured on `fork/main` at `369d051`. Reviewed 2026-10-07 by a fresh-context engineering
@@ -34,6 +36,8 @@ the objective falls by at least £915m, from £4,554.93m to about £3,640m. The 
 example is re-solved afterwards, as its own task (Task 4), so that it is done once.
 
 ## 1. What the model does today
+
+*(Before the build of 2026-10-07: this section describes the model as it was, not as it is now.)*
 
 - **`ccs_amine`'s three `emission_input` rows are a blend.** −557.55 `co2_process`, −352.57
   `co2_fuel_fossil` and −89.88 `co2_fuel_biogenic`, kt per Mt of `co2_captured`
@@ -281,6 +285,8 @@ A6's row in §4 ("assemble C1–C13", `…-implementation.md:1804`), the live sp
 
 ## 6. Expected effect at `mvp-cement` (an estimate)
 
+*Measured since (2026-10-12): 0.511187 Mt/yr captured from 2035, objective £3,640.0994m; see Task 4 and `carb3/README.md`.*
+
 Hand arithmetic on the run figures of section 1, under the recommendation: Form B, $\nu = 0.90$
 on all three carriers, the reboiler not captured. **An estimate, not a solve**; Task 3 replaces
 it with the run.
@@ -299,7 +305,7 @@ vented biogenic     0.10 x 2.02061 + 0.57098              = 0.77304 kt    (today
 
 At 2035 prices (`scenario_parameters.csv`: carbon £302.08/t at `:152`, tariff £40m per Mt at
 `:160`, gas £7.53m/PJ and electricity £30.45m/PJ at `:127-128`, discount rate 0.035 at `:156`;
-annuity over `ccs_amine`'s own 30 years, as `build.py:1862` does):
+annuity over `ccs_amine`'s own 30 years, as the capex annuity in `carb3/src/carb3/build.py` does):
 
 | Term, 2035 | £m/yr |
 |---|---|
@@ -503,7 +509,7 @@ references below are to the example before that rewrite.
   all twelve stay dropped. Their workbook rates are 0.1, and 0.35 for partial oxyfuel; their
   coefficients are a separate data item.
 - **The train's life.** §8.5.1's second difference, that the slice annuitises the train over its
-  own 30 years rather than its host's remainder (`build.py:1862`), is untouched.
+  own 30 years rather than its host's remainder (the capex annuity in `carb3/src/carb3/build.py`), is untouched.
 - **`tgr_blast_furnace_coke`.** It draws 183 kt of `co2_process` per Mt of pig iron as
   `emission_input` (`unit_input_output.csv:335`) and declares no `co2_process` production of its
   own (`:326-335`), so wherever it is the only process-CO₂ maker, C8 (carrier balance) holds it at

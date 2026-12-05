@@ -7,7 +7,7 @@ ledger table, and `make carb3-report`. Where the build departs from the plan is 
 ## What it is
 
 For every premise `python -m carb3 --out-dir …` solves, write one more file beside the seven
-parquet tables: `site_report.html`. It opens offline in any browser and shows:
+parquet tables (the ledger tables, `LEDGER_TABLES` in `carb3/src/carb3/ledger.py`, now eight): `site_report.html`. It opens offline in any browser and shows:
 
 - **Top — a Sankey of the site in one period.** Imports on the left, units in the middle,
   and on the right the four ways a stream ends that D16 (an internal product is a carrier,
@@ -170,7 +170,7 @@ What differs from the plan above, and why.
 - **The CO₂ chart shows vented against captured, not exported.** Captured is the
   `emission_input` draw of capture units, already in kt. Exported `co2_captured` is in Mt
   and would need a conversion keyed on the carrier's name. At the cement works the two are
-  equal, 22.76 kt/yr from 2035, and a test holds them equal.
+  equal, 22.76 kt/yr from 2035 when this was written (511 kt/yr since note 24 made capture a per-stream rate), and a test holds them equal.
 - **Vendored JavaScript is 68 kB.** That is a d3 bundle trimmed to the names the page uses
   (62 kB) plus the unmodified `d3-sankey.min.js` (5.6 kB). Licences and the rebuild
   command are in `vendor/`.

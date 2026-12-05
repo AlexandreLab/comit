@@ -1,5 +1,7 @@
 # Site-Level Pathways Note — Design
 
+> **Status (2026-12-05):** Built 2026-08-05 as `docs/notes/10_site_level_pathways.md`; kept for its reasoning. The plan that executed it is [2026-08-04-site-level-pathways-note.md](../plans/2026-08-04-site-level-pathways-note.md).
+
 ## Goal
 
 Add a standalone discussion note that explains, in plain language, how COMIT

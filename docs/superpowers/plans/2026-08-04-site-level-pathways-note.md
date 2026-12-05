@@ -1,5 +1,7 @@
 # Site-Level Pathways Note Implementation Plan
 
+> **Status (2026-12-05):** Built 2026-08-05: Tasks 1 to 3 done, producing `docs/notes/10_site_level_pathways.md` (commit c7cbc4c). Kept as the record. Its [design](../specs/2026-08-04-site-level-pathways-design.md) is kept for its reasoning.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a standalone, plain-language explanation of how sites share a base-year sector configuration but can follow different modelled pathways over time.
