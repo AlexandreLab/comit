@@ -1,10 +1,10 @@
 # CaRB3 Site Energy System — Overview and Decisions
 
-**Status:** Draft for review
-**Date:** 2026-09-02
+**Status:** Draft for review. The first slice is built (see the delivery document for task status).
+**Date:** 2026-09-02 (first written; the implementation specification dates each section)
 **Scope:** Great Britain · CaRB3 **Factory class** only (55 activities)
 
-**This is the entry point.** Five documents describe the system; read this one first.
+**This is the entry point.** Five documents describe the system, and two worked examples show it end to end; read this one first.
 
 | Doc | For | |
 |---|---|---|
@@ -13,10 +13,14 @@
 | [Implementation specification](2026-08-28-carb3-site-energy-system-implementation.md) | implementers — the normative contract | |
 | [Data migration](2026-08-28-carb3-site-energy-system-data-migration.md) | whoever owns the data tables | |
 | [Delivery](2026-08-28-carb3-site-energy-system-delivery.md) | whoever schedules the work | |
+| [Worked example: cement](2026-08-28-carb3-site-energy-system-worked-example-cement.md) | anyone checking the design against a number: the parity case | |
+| [Worked example: food and drink](2026-08-28-carb3-site-energy-system-worked-example-food-drink.md) | anyone checking the design against a number: the mechanism case | |
 
-> **Nothing here is built yet.** The implementation specification targets a system that does
-> not exist; the model running in `R/` today is COMIT, which this one is validated against.
-> A change to these documents is not a change to that model.
+> **Only a first slice is built.** The full per-site system in the implementation specification
+> does not exist. The `carb3/` Python package implements part of it and solves three premises
+> (see [`carb3/README.md`](../../carb3/README.md) and the delivery document's status table).
+> The model running in `R/` is COMIT, which this system is validated against. A change to
+> these documents is not a change to that model.
 
 ---
 
@@ -73,7 +77,7 @@ throughout.
 | Family | Means | Defined in |
 |---|---|---|
 | **PD1–PD2** | Programme decisions — the scope calls above | the table above |
-| **D1–D15** | Design decisions — per-site solves, exogenous infrastructure, plant vintage, evidence tiers, one fuel per unit, and emissions as carriers | [implementation spec §1.6](2026-08-28-carb3-site-energy-system-implementation.md) |
+| **D1–D16** | Design decisions — per-site solves, exogenous infrastructure, plant vintage, evidence tiers, one fuel per unit, and emissions as carriers | [implementation spec §1.6](2026-08-28-carb3-site-energy-system-implementation.md) |
 
 So `D2` always means *per-site independent solves*, never this document's temporal-depth
 decision, which is `PD1`. Group letters in the

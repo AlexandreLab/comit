@@ -6,7 +6,11 @@ fuels.
 
 Sources: `docs/COMIT Documentation and Technical Guide.pdf` (Baseline
 technological capacities; Site level modelling), `technology_input_output` /
-`Technologies` sheets, and `R/fct_create_energy_tables.R`.
+`Technologies` sheets, `R/fct_sites.R` (`site_demand`) and `R/fct_process_sites.R`
+(`calculate_share_of_sector_emissions`). The three-bucket split below (gas,
+electricity, non-metered) is a post-hoc reading of the technology data, not a step
+the model computes; `R/fct_create_energy_tables.R` only builds output tables from
+solved results.
 
 ## Key premise
 NAEI gives COMIT only **CO₂ emissions** and a **sector** per site — never energy
@@ -37,8 +41,8 @@ down** — so if you open a sheet and see no headers, scroll a few rows:
 | Sheet | Header row | Columns used in this note |
 |---|---|---|
 | `Technologies` | row 7 | `code`, `name`, `sector`, `existing_capacity_2020`, `capacity_to_activity_factor`, `availability_factor` |
-| `technology_input_output` | row 7 | `technology_code`, `commodity`, `output` |
-| `commodities` | row 2 | `commodity`, `description`, `commodity_category` |
+| `technology_input_output` | row 7 (row 6 above it holds human-readable labels, not field names) | `technology_code`, `commodity`, `output` |
+| `commodities` | row 7 | `commodity`, `description`, `commodity_category` |
 | `NAEI_df_clean_2023_revised` | row 7 | `Site`, `Operator`, `IPM_sector`, `Emissions_tco2e` |
 | `Emissions` | row 7 | `IPM_sector`, `Total_emissions` (whole-sector 2021 MtCO₂, GHGI scope) |
 | `traded_share` | row 7 | `IPM_sector`, `traded_share`, `non_traded_point_share`, `non_point_share` |
@@ -70,7 +74,7 @@ these codes in column `code` of `Technologies` and column `technology_code` of
 
 **Fuel (commodity) codes** are the second kind — the codes the model actually
 computes fuel quantities with. They live in the `commodities` sheet (headers on
-row 2). The ones behind this note's three buckets:
+row 7). The ones behind this note's three buckets:
 
 | Commodity code (`commodity` col) | Description | `commodity_category` | Bucket |
 |---|---|---|---|
@@ -220,13 +224,23 @@ point-source slice = (traded_share + non_traded_point_share) × Total_emissions
 non-point slice    = non_point_share × Total_emissions
 ```
 
+(In the code the point-source slice is applied per traded flag, not as one sum:
+`traded_share × Total_emissions` goes to the `Traded` NAEI sites and
+`non_traded_point_share × Total_emissions` to the `Non-traded` ones, at
+`R/fct_process_sites.R:389-395`. The total is the same. In the public file
+`non_traded_point_share` is 0 for every sector, so on this calculation the
+`Non-traded` NAEI point sites are given no emissions.)
+
 The NAEI emissions from Step 4 are then only used **within the point-source slice**:
 a site's `sector_share_by_traded` = its emissions ÷ Σ NAEI point-site emissions in
 that sector/traded group. NAEI provides the *relative* sizes of the big sites; the
 *absolute* total they share out is anchored to GHGI via the `traded_share` split.
 
 The non-point slice is not dropped — it becomes **artificial aggregated sites**, one
-per region × sector (named like `North West_Food & drink`, suffix `_npsg`). The
+per region × sector (named like `North West_Food & drink_npsg`) when `Use_IDBR` is
+`FALSE`; with the default `Use_IDBR = TRUE` they are one per cluster × sector
+(`{cluster}_{sector}_npsg`). See "Grain and names of the dispersed sites" in
+[note 02](02_site_data.md). The
 slice is spread across the 12 regions in proportion to the number of registered
 businesses in that sector and region, taken from the `nps_sites` sheet (ONS business
 counts by SIC code × region, headers row 7, mapped to COMIT sectors via

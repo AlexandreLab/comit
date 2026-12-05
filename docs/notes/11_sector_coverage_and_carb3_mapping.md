@@ -7,7 +7,9 @@ paper 2024/005, *Non-Domestic Building Stock — Part 1: Stock Description*,
 March 2023). The mapping identifies which industrial activity types COMIT
 covers, which it absorbs into catch-alls, and which it does not represent —
 useful when planning new sector archetypes (see the site-heterogeneity PRD,
-`docs/specs/2026-08-05-site-heterogeneity-prd.md`).
+`docs/specs/archive/2026-08-05-site-heterogeneity-prd.md`; that PRD is retired, so
+its features F1 (measured site energy), F2.3 (process-register mechanics) and F6 (new-sector archetypes) cited below are proposals from a retired document, not
+live mechanisms).
 
 ## 1. Sectors currently covered by COMIT
 
@@ -22,7 +24,7 @@ Non-ferrous metals, Other, Paper, Refineries, Textiles, Vehicles.
 Alongside these:
 
 - **Hydrogen** — a 17th entry in `Technologies`, but a pseudo-sector for H₂
-  supply (special-cased in `get_site_demand`), not an industrial sector with
+  supply (special-cased in `site_demand`), not an industrial sector with
   real sites.
 - **CO2 Infrastructure** / **H2 Infrastructure** — UI-only display categories
   for transport & storage results; no baseline sites.
@@ -30,7 +32,8 @@ Alongside these:
 ### NAEI source sectors → COMIT sectors
 
 Site data arrives with 18 NAEI sector labels, folded to the 16 model sectors
-via `new_sector_mapping`. Non-trivial folds:
+via `new_sector_mapping`. Non-trivial folds (the same fold is described in
+[note 03](03_clusters_and_sectors.md)):
 
 | NAEI source sector | COMIT sector |
 |---|---|
@@ -55,7 +58,8 @@ CaRB3 (Carbon Reduction in Buildings v3) classifies every non-domestic
 premises in England & Wales into **19 classes** subdivided into ~400
 **activities**, derived from VOA rating data. The class most relevant to COMIT
 is **Factory** (61 activities, 276k premises, 167M m² — 28% of all
-non-domestic floorspace), with industrial-adjacent activities also in
+non-domestic floorspace; 55 of the 61 activities are in the supplied process list
+used in [note 15](15_carb3_process_comparison.md)), with industrial-adjacent activities also in
 **Utilities**, **Warehouse**, and **Transport**. CaRB3 classifies *buildings
 by activity*; COMIT models *point-source industrial sites by sector* — so the
 mapping below is many-to-many and approximate, but it shows coverage.

@@ -1,5 +1,7 @@
 # Drying gets its own carriers: the plan
 
+> **Status (2026-12-05):** Built 2026-12-05, PR #106 (commit b0a6fba). The plan below is as written on 2026-12-04: its `file:line` citations are as at `dc3855e`, before the build edited or deleted that code, and two counts changed in the build (97 eligibility rows deleted, not 88, and 22 candidate-set removals, not 11; see "As built" after section 3).
+
 *Written 2026-12-04. Raised by Alexandre the same day, while asking what `duty_family` is
 for. Measured on `fork/main` at `dc3855e`. Reviewed 2026-12-04 by an engineering review against
 the spec, the data and the code, and by an independent reviewer; the findings are folded in
@@ -158,7 +160,7 @@ Counted on `fork/main` at `dc3855e`.
 | `activity_process_duty_profile.csv` | 20 of 538 rows | `carrier_id` |
 | `unit_input_output.csv` | 8 of 477 rows | `carrier_id` on the dryers' outputs |
 | `unit.csv` | 0 rows | Nothing: `grade_out` keeps its value |
-| `unit_eligibility.csv` | 88 of 3773 rows deleted | The 58 and the 30 of section 1 (Decision 2). 117 dryer rows at drying processes are untouched |
+| `unit_eligibility.csv` | 88 of 3773 rows deleted (97 as built, see below) | The 58 and the 30 of section 1 (Decision 2). 117 dryer rows at drying processes are untouched |
 | `activity_default_unit.csv` | 0 rows | Keyed by process and family; names no carrier |
 | `carb3/data/reference_mvp/` | regenerated | `build_reference_mvp.py` |
 | `validate_carb3_data.py` | 24 `grade_family` mentions | `GRADE_FAMILIES` (457) gains `drying`. **Five lines decide the cascade direction with `== "heat"` and treat anything else as cooling** (932, 1070, 1095, 1194, 1246): they move to one helper that reads the direction from the family, or a drying unit is checked the wrong way round. A blocking V19 (no unit eligible beyond its `grade_out`) failure on the dryers' `proxy` rows would catch a miss at 1194; the other four are advisory and would be silently wrong. The family mapping at 781-784 gains a drying branch: dropping `DRY` from `HEAT_DUTY_FAMILIES` alone lets a `DRY` row on any carrier pass. The `DRY` special case at 1084-1087 goes. The four checks of section 2 and the advisory dead-row count are new |
@@ -171,6 +173,8 @@ Counted on `fork/main` at `dc3855e`.
 | Other spec documents | cement example 1, architecture 1, data migration 2 | Minor |
 | `README_duty_profile.md`, `carb3/README.md`, `carb3/data/premises/README.md` | to count in Task 5 | Carrier names in duty lists. `README_duty_profile.md:162` names `_is_drying_duty`, and its lines 57 and 124-127 list the bands |
 
+*As built (2026-12-05).* The build deleted **97** eligibility rows (3,773 to 3,676), not 88: the 58 non-dryers and the 30 dryers of section 1, plus 9 `dryer_steam` rows that the eligibility rebuild now withholds, because no drying activity has an eligible maker of `heat_150_400`. The plan did not foresee those 9. The candidate-set comparison of Task 4 check 6 found **22** removals over all 538 duty rows (the 11 live rows plus `dryer_steam` at 11 drying duties), no additions. The list of deleted rows is held in [note 20](20_reference_data_open_questions.md) item 79 only.
+
 ## 4. Decisions
 
 Taken by Alexandre on 2026-12-04, during the review.
@@ -179,7 +183,7 @@ Taken by Alexandre on 2026-12-04, during the review.
 |---|---|---|
 | The approach | **Drying carriers.** | A cheaper fix that keeps drying on the heat bands and both rules, deletes the 88 rows and adds the rule that a dryer serves drying duties only: about 5 files against about 20, for the same solved results. It leaves the medium a special case in three places. A `medium` attribute on duties and units was the third shape; it restates today's `duty_family` rule as a column and was not priced further |
 | The names | **`drying_lt60` to `drying_150_400`, family `drying`.** | `dry_heat_*`, which reads as a kind of heat |
-| The dead eligibility rows | **Delete all 88, list them by unit in a note 20 item, and add an advisory count** of rows whose unit can serve no duty at its process, in `make data-report`. | Keeping them inert, or keeping only the 58. The source options stay in `process_decarbonisation_options.csv` |
+| The dead eligibility rows | **Delete all 88 (97 as built), list them by unit in a note 20 item, and add an advisory count** of rows whose unit can serve no duty at its process, in `make data-report`. | Keeping them inert, or keeping only the 58. The source options stay in `process_decarbonisation_options.csv` |
 | One change or two | **One pull request.** | A second PR for the worked example and READMEs, which would leave them naming carriers the data had moved |
 | What the tests must prove | **The full contract of Task 4.** | Outcome checks only |
 
@@ -250,7 +254,7 @@ Only the drying hits move.
 
 5. No dryer is in the candidate set of any non-drying duty, over the whole duty profile.
 6. A candidate-set comparison over all 538 duty-profile rows, before and after: the only
-   differences are the 11 known removals. This is the one check that covers the 16 drying
+   differences are the 11 known removals (22 as built: those 11 plus `dryer_steam` at 11 drying duties). This is the one check that covers the 16 drying
    processes no premise runs.
 7. The validator's direction helper treats drying as heat: a grade-2 dryer does not reach a
    grade-3 drying duty, and a grade-4 dryer reaches a grade-2 one.

@@ -12,7 +12,10 @@ bounded by C12 (siting cap), and an electricity export priced below the import p
 solve never uses, because the site never has a surplus.
 
 Section references without a document name are to the
-[implementation specification](2026-08-28-carb3-site-energy-system-implementation.md).
+[implementation specification](2026-08-28-carb3-site-energy-system-implementation.md),
+except the specification has no §13.3, and `§13.x` and the bare `§1.x`, `§3.3`, `§8.x` and
+`§12` that name a heading of this document (for example §1.11, §8.7, §13.3) are this
+document's own.
 Feature labels `MF-nn` are from
 [notes/18](../notes/18_mvp_feature_prioritisation.md); task labels `Tnn` from the
 [delivery document](2026-08-28-carb3-site-energy-system-delivery.md).
@@ -391,11 +394,11 @@ eligible for both. The spray dryer's air sits on the four **drying** bands, whic
 edges: a drying band is hot air in contact with the product, a carrier no boiler or heat pump
 makes, so C10's family test keeps them off it (§3.4).
 
-> **The band set is the example's own.** §3.4 declares `grade_rank` and `grade_label` fields
-> but no canonical list of bands, and nothing in the reference data holds one — `T17` (give
-> every process a duty family and a heat grade) owns it. The four bands here are chosen to make
-> the dairy's duties separable; a different set would change which units are eligible for
-> which duty. §13 records it.
+> **The band set is a subset of the reference data's.** §3.4 now declares a canonical band set,
+> held in `carrier.csv`: six heat bands (`heat_lt60` to `heat_gt1000`, ranks 1 to 6), three
+> cooling bands and four drying bands. This example uses the lowest four heat bands, chosen to
+> make the dairy's duties separable; a different set would change which units are eligible for
+> which duty. §13 records the history.
 
 **`carrier_kind` is load-bearing for emissions** (§3.4, §7): fuel CO₂ attaches only to units
 consuming a `primary` carrier. Every heat carrier here is `intermediate`, so a unit drawing
@@ -705,7 +708,7 @@ Duties are **useful energy at a carrier and a grade**, not fuel. Two steps get t
 
 **Step one: the published process shares.**
 [`activity_process_energy_share.csv`](../notes/data/activity_process_energy_share.csv)
-gives `Food Processing Centre` these, all `engineering` tier at medium confidence, each column
+gives `Food Processing Centre` these, all `engineering` tier at medium confidence (except the two `oil` rows, at low), each column
 summing to 1.00 down the processes:
 
 | `vector` | `process_id` | `energy_share` | Premise PJ/yr |
@@ -2012,6 +2015,10 @@ differs from §8.7 in three places:
 This example is published as a test fixture, not only as prose. `MF-23` (the food and drink
 worked example as a fixture) is a Must and is the MVP's exit criterion at milestone M4.
 
+> **Status (2026-12-05): planned, not built.** No `fixtures/food_drink/` directory exists. The slice
+> solves the related synthetic dairy `mvp-dairy` (see the top of this document) from `carb3/data/premises/`; the cement example's
+> section 12 describes artefacts that do exist.
+
 | Artefact | Content |
 |---|---|
 | `fixtures/food_drink/premise.parquet` | §1.1–§1.10 as the three required and six optional entities — **and no `premise_throughput` rows**, which the schema must accept |
@@ -2100,8 +2107,8 @@ expected tables. Table snapshots of the fixture outputs, rounded, are the regres
 - **No mass denominator.** Every duty here is energy-denominated, so `D5`'s second convention,
   the process-emission term and the `premise_throughput` requirement are all exercised only at
   the [cement works](2026-08-28-carb3-site-energy-system-worked-example-cement.md).
-- **No abatement unit, so no `unit_abatement_host` rows and no host-life annuity.** `V33` (a capture
-  train abates several hosts) and `V37` (a capture rate is a fraction of its hosts' streams) are
+- **No abatement unit, so no `unit_abatement_host` rows and no host-life annuity.** `V33` (plant is named
+  one unit at a time) and `V37` (a capture rate is a fraction of its hosts' streams) are
   asserted there.
 - **No `V1b` comparison.** This premise is deliberately **outside** the carrier-equivalent
   configuration of §10.2: it has a battery in the candidate set (condition 2), onsite
@@ -2122,7 +2129,7 @@ expected tables. Table snapshots of the fixture outputs, rounded, are the regres
 
 ### 13.3 Open points against the specification
 
-**Five of the seven this example originally raised are now closed**, by D13, D15, the disposal
+**Six of the eight points in the table below are closed** (rows 1 to 6), by D13, D15, the disposal
 variable, the two new §3 entities and §7.7. They are kept with their resolutions rather than
 deleted, because the record of *why* a rule exists is what stops it being undone.
 
@@ -2135,11 +2142,11 @@ deleted, because the record of *why* a rule exists is what stops it being undone
 | 5 | A `MOT` or `REF` duty had no carrier that worked | **Closed.** §3.4 states the service-carrier convention and names `motive_power` and the graded `cooling@band` carriers |
 | 6 | Nothing said how a multi-binding unit becomes LP variables | **Closed, by removal.** D13 makes fuel part of a unit's identity, so there are no multi-binding units left to expand. `unit_eligibility.max_share` now caps a fuel, which was the knock-on |
 
-One remains, and one is new:
+Row 7 has since been filled by §3.4's canonical band set (see its last cell); row 8 remains, and was new when the table was written:
 
 | # | Open point | Where it bites | Closed by |
 |---|---|---|---|
-| **7** | **§3.4 declares `grade_rank` and `grade_label` but no canonical band set**, and nothing in the reference data holds one. Where the lines are drawn decides which units are eligible for which duty | §1.11 — the four bands are this example's own; with two bands a single heat pump would take both the 80 °C and the 120 °C duty | `T17` (duty families and heat grades). §3.4 now declares a canonical band set, six heat and three cooling; this example keeps its own four heat bands to show the heat pump split, and its one cooling duty sits in §3.4's `cooling_0_15` |
+| **7** | **§3.4 declared `grade_rank` and `grade_label` but no canonical band set** when this example was written, and nothing in the reference data held one. Where the lines are drawn decides which units are eligible for which duty | §1.11 — the four bands are this example's own; with two bands a single heat pump would take both the 80 °C and the 120 °C duty | `T17` (duty families and heat grades). §3.4 now declares a canonical band set, six heat and three cooling; this example keeps its own four heat bands to show the heat pump split, and its one cooling duty sits in §3.4's `cooling_0_15` |
 | **8** | **The MVP's exit gate is stated in pre-D13 terms.** Milestone M4 asserts "eight fuel-variant rows collapse to three units", which D13 makes false and uninteresting — within a sector there is now almost nothing to collapse | §3.3 — the real claim is the cross-sector one, 84 rows to eight units | [notes/18](../notes/18_mvp_feature_prioritisation.md) M4 and `MF-03`, which should assert the cross-sector collapse and the per-fuel attributes D13 buys |
 
 Two things stated rather than filed. **The objective charges direct carbon only** (§6.3): §5.4
@@ -2170,7 +2177,8 @@ were there one.
   [18](../notes/18_mvp_feature_prioritisation.md) `MF-03`, `MF-12`, `MF-13`, `MF-23`, `MF-41`,
   `MF-42`, `MF-43`, `MF-46`, `MF-47`, `MF-59`, `MF-61`, and milestone M4.
 - [`docs/notes/data/emissions_source_classification.csv`](../notes/data/emissions_source_classification.csv)
-  for the thirty `IFD` technology rows of §3.3;
+  for the emissions classification of the technology rows of §3.3, and
+  [`comit_technology_lineage.csv`](../notes/data/comit_technology_lineage.csv) for their dispositions;
   [`activity_process_register.csv`](../notes/data/activity_process_register.csv) for the
   `Food Processing Centre` default process set.
 - The [cement worked example](2026-08-28-carb3-site-energy-system-worked-example-cement.md),

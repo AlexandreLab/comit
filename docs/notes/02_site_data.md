@@ -13,11 +13,11 @@ Main code: `R/fct_process_sites.R` (entry point `process_sites()`), plus
 ### 1. Point sources → NAEI
 Real, individually-located industrial installations come from the **NAEI**
 (National Atmospheric Emissions Inventory), sheet `NAEI_df_clean_2023_revised`
-(~955 rows, 2023 vintage). One row = one physical installation:
+(956 rows, 2023 vintage). One row = one physical installation:
 
-| Year | PlantID | Site | Easting | Northing | Operator | IPM_sector | Region | Beis_sector | Emissions_tco2e | cluster_location | lon | lat | traded_flag |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2023 | 992 | Tipton | 398190 | 292980 | Ervin Amasteel | Iron & steel industries | England | Iron and steel | 747.4 | Black Country | −2.03 | 52.53 | Non-traded |
+| Year | PlantID | Site | Easting | Northing | Operator | IPM_sector | Region | Beis_sector | Emissions_tco2e | cluster_location | industry | lon | lat | traded_flag |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2023 | 992 | Tipton | 398190 | 292980 | Ervin Amasteel | Iron & steel industries | England | Iron and steel | 747.4 | Black Country | 1 | −2.03 | 52.53 | Non-traded |
 
 ### 2. Non-point (dispersed) sources → ONS / IDBR
 Emissions from many small, dispersed emitters that are **not** individually in
@@ -146,6 +146,17 @@ The business-count → emissions logic (`get_non_point_sites`,
   H2/CCS access.
 - **`FALSE`:** a **single** aggregate non-point site per sector×cluster
   (`get_single_non_point_sites`).
+
+**Grain and names of the dispersed sites (the one statement; notes 04 and 13 link
+here).** It depends on `Use_IDBR`, checked against `R/fct_process_sites.R`:
+- `Use_IDBR == TRUE` (default, `non_point_sites_from_ratios()`): one site per
+  sector × cluster, named `{cluster}_{sector}_npsg`
+  (`impute_site_details_for_ratios`, `:1197`).
+- `Use_IDBR == FALSE` (`non_point_sites_from_site_data()`): one site per
+  region × sector, named `{region}_{sector}_npsg` (e.g. `North West_Food & drink_npsg`,
+  `tidy_non_point_sites`, `:1063`), because the emissions are first spread across
+  the 12 regions by business count. `Two_nps_sites` then splits each by
+  inside/outside the cluster radius, as above.
 
 ## Common columns on the final site table
 `site_name`, `IPM_sector`, `H2_point` (cluster), `total_MtCO2`, `pipe_dist`,

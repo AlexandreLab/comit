@@ -1,8 +1,11 @@
 # MVP feature prioritisation — MoSCoW categories and validation milestones
 
-The CaRB3 site energy system is specified but not built, and the
+> **Status (2026-12-05):** Partly built: the pre-M2 demonstration slice runs in `carb3/` ([note 21](21_mvp_slice_implementation_plan.md)); milestones M2 to M6 are not met. The feature table below carries no status column; the section "Build status of the feature rows" (before the cross-check) lists the rows the slice covers.
+
+The CaRB3 site energy system is specified, and only the pre-M2 demonstration slice is built
+([note 21](21_mvp_slice_implementation_plan.md)), so the
 [delivery document](../specs/2026-08-28-carb3-site-energy-system-delivery.md) sequences the
-remaining specification and data work, not a software build. This note is the build view:
+specification and data work; the slice's tasks are in note 21. This note is the build view:
 **every feature a minimum viable product (MVP) would need, sorted Must / Should / Could /
 Won't, and the milestones at which each is verified.** It is written for whoever schedules the
 build. What the MVP does and why, with worked examples and the definition of parity, is in
@@ -169,7 +172,7 @@ manual check where the delivery document says the check is not automatable.
 
 | ID | Feature | MoSCoW | Why here | Spec anchor | Depends on | Verified by |
 |---|---|---|---|---|---|---|
-| MF-65 | Python package with `pyproject.toml`: linopy, highspy, xarray, pandera, pyarrow; solver options pinned | Must | There is no dependency manifest today and `pandas` is not installed | [08 §3](08_python_redesign_approach.md) | — | Fresh-environment install |
+| MF-65 | Python package with `pyproject.toml`: linopy, highspy, xarray, pandera, pyarrow; solver options pinned | Must | When written there was no dependency manifest and `pandas` was not installed; `carb3/pyproject.toml` and `carb3/uv.lock` now exist (`pandera` is declared but not imported) | [08 §3](08_python_redesign_approach.md) | — | Fresh-environment install |
 | MF-66 | Canonical inputs and outputs as parquet with pandera schemas; Excel as one import adapter for the reference workbook | Must | Comparison tables, fixtures and premise records travel in it | [08 §3](08_python_redesign_approach.md) | MF-65 | Schema validation on load; MF-73 |
 | MF-67 | Command-line entry points: one premise, a batch | Must | How every milestone is exercised | — | MF-35 | MF-73 smoke test |
 | MF-68 | `make check` extended to run the package's test suite | Must | The single gate a hook would call | CLAUDE.md "Hook candidates" | MF-65 | `make check` green |
@@ -373,13 +376,41 @@ as outside voice. Recorded so the reasoning is not lost.
 | 8 | Nine untested pipeline paths get Must tests (MF-72, MF-73, MF-74) |
 | 9 | M5 runs a sample, the 1,026 comparison sites, with synthesised connections and area; the full stock run moves to the next plan |
 
+## Build status of the feature rows (2026-12-05)
+
+The feature table has no status column. The pre-M2 slice in `carb3/`
+([note 21](21_mvp_slice_implementation_plan.md), section 1, maps it to M2) covers only the rows
+below; this list was checked against the code and data for the rows named, not row by row for all 81.
+
+- **Built, in whole or in part:** MF-01 and MF-03 (the taxonomy split and the unit collapse, with
+  the lineage table `docs/notes/data/comit_technology_lineage.csv`, 397 rows); MF-38 (C1 duty
+  satisfaction, C2 capacity, C3 capacity transfer and C5 no building in the start year, in
+  `carb3/src/carb3/build.py`); MF-43 (C4 at the fallback tier, `carb3/src/carb3/survival.py`);
+  MF-65 (the Python package, `carb3/pyproject.toml`); MF-66 in part (parquet outputs,
+  `LEDGER_TABLES` in `carb3/src/carb3/ledger.py`; the inputs are CSV, not parquet, so every file a
+  human edits stays diffable, and no pandera schemas are used).
+- **Not started:** MF-57 and MF-58 (the R comparison run and the V1b comparison on the 1,026
+  sites; the first exit achieved is the slice's own three premises `mvp-minimal`, `mvp-dairy` and
+  `mvp-cement`, not V1b); MF-64 (the Hypothesis harness; no `hypothesis` in `carb3/`);
+  MF-74 (determinism by a second-objective solve). Whether the uncoupled R problem is bounded and
+  sensible, which this note says is checked at M0, has no record of being checked.
+- **MF-22 as built differs:** the cement example is a markdown document re-solved on the
+  `mvp-cement` premise (CSV inputs under `carb3/data/premises/`), not a parquet fixture with
+  expected tables.
+- **Counts quoted in the M4 collapse callout** ("eight rows to seven units", "84 rows to eight
+  units") are as at the 2026-09 D13 rewrite (one primary carrier per unit); the food and drink
+  example has since been re-solved twice (reject heat by class, note 23; drying carriers,
+  note 25) and the counts have not been re-checked.
+
+---
+
 ## Cross-check — inconsistencies met while writing
 
 Recorded so they are fixed at source rather than copied forward.
 
 - ~~The overview and CLAUDE.md say `D1`–`D11` against the specification's `D1`–`D12`.~~
-  **Resolved 2026-09-15**, and the range has since widened again: the specification declares
-  `D1`–`D15`, adding D13 (one primary carrier per unit), D14 (emissions attach once, at the
+  **Resolved 2026-09-15**, and the range has since widened again: the specification declared
+  `D1`–`D15` then (it is `D1`–`D16` as at 2026-12-05), adding D13 (one primary carrier per unit), D14 (emissions attach once, at the
   fuel) and D15 (every emission is a carrier). CLAUDE.md and the overview both match.
 - ~~CLAUDE.md says the delivery document has 18 tasks; the notes index says twenty-three.~~
   **Resolved 2026-09-15** — CLAUDE.md now says 23, spanning T1–T24 with T11 and T12 combined,
