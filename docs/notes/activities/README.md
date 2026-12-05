@@ -7,6 +7,9 @@ power each process needs in a year; these notes say *how the plant delivers it*:
 share a header, how the load moves through the day and the year, what is kept as backup, and
 where heat is recovered.
 
+Written so far: 2 of the 55 activities, [`creamery.md`](creamery.md) and
+[`food_processing_centre.md`](food_processing_centre.md).
+
 They exist so that a model result can be read against how such a site actually works, and so
 that inputs the model does not yet have (a backup rule per process, a peak factor, a heat
 recovery route) have a sourced place to come from.

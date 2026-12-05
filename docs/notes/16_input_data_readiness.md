@@ -1,5 +1,7 @@
 # Input Data Readiness — what exists, what is specified, and what is neither
 
+> **Status (2026-12-05):** Historical snapshot of 2026-09-02: superseded by [note 20](20_reference_data_open_questions.md) (the open questions) and [note 22](22_duty_family_gap_plan.md) (the duty family gap plan). The gaps it lists have since been filled: `docs/notes/data/activity_process_duty_profile.csv` (538 rows) gives each process a duty family and heat grade, `unit.csv` (148 units), `unit_eligibility.csv` (3,676 rows) and `activity_default_unit.csv` (564 rows) hold the unit library, eligibility and default generation, and `carb3/data/premises/` holds synthetic premises (still no real per-site data). Counts quoted below are as of 2026-09-02; current counts are 375 register rows (302 mandatory, 73 optional) and 489 energy-share rows. "v1" below means the COMIT-parity baseline specification (now in `docs/specs/archive/`) and "v2" the live specification.
+
 An audit of every input the CaRB3 per-site model needs, done before committing to the
 next stage of build. The question it answers is narrow and practical: **for each input,
 does data exist, does a schema exist, and who supplies it?**

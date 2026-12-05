@@ -1,10 +1,10 @@
 # CaRB3 Site Energy System — Architecture
 
-**Status:** Draft for review
-**Date:** 2026-09-02
+**Status:** Draft for review. The first slice is built (see the delivery document for task status).
+**Date:** 2026-09-02 (first written; the implementation specification dates each section)
 **Scope:** Great Britain · CaRB3 **Factory class** only (55 activities)
 
-**Five documents describe the system.** Read the [overview](2026-08-28-carb3-site-energy-system-overview.md) first.
+**Five documents describe the system** (the overview also lists the two worked examples). Read the [overview](2026-08-28-carb3-site-energy-system-overview.md) first.
 
 | Doc | For | |
 |---|---|---|
@@ -123,6 +123,8 @@ That is still a collapse from 397, and the maintainability argument holds at eit
 adding hydrogen firing is one carrier row rather than N technology rows. **Recompute the
 figure after Group B rather than carrying it forward** — it is a floor, not a result.
 
+*Status.* As built, `docs/notes/data/unit.csv` holds 148 units: 95 on the service spine and 53 on the chemistry spine. The ~95 estimate above was a floor; the service spine alone happens to reach 95, and the chemistry units come on top.
+
 ### Two-tier temporal structure (PD1)
 
 ```
@@ -150,6 +152,8 @@ figure after Group B rather than carrying it forward** — it is a floor, not a 
 The investment decision needs a *correct annualised cost*, not hourly resolution. That
 cost depends on hourly behaviour only through a handful of aggregate numbers. Computing
 them a few hundred times instead of 300k times is the whole leverage.
+
+*Status.* Tier A (the offline archetype dispatch layer) is not built: `archetype_coefficient` (implementation specification §3.17) has no data table in `docs/notes/data/`, and the `carb3/` slice has no archetype or dispatch code. The slice runs the annual problem only.
 
 ### Hybrid units — how storage acquires a value
 

@@ -9,14 +9,13 @@ names the report holding the full argument.
 
 **Everything here is open unless the item says otherwise.** Items 1 and 36 were settled on
 2026-09-15, items 2, 3, 4, 43 and 46 on 2026-09-16, items 5 and 16 on 2026-09-17, items
-51, 53 and 56 on 2026-09-20, item 61 on 2026-09-24, item 24 on 2026-09-25, items 25, 65 and 66 and the unit half of item 27 on 2026-09-25, items 37, 62, 63 and 64 on 2026-09-26, when Alexandre decided them on PR #64, item 58 on 2026-10-01, items 69 and 70 on 2026-10-02, item 71 the same day, when Alexandre decided it on PR #81, items 72 and 73 the same day again, and item 74 the same day, when Alexandre decided note 23 and its phase 1 was built, and item 75 the same day again, when he chose the technical recoverable share, and item 77 on 2026-10-16 – **thirty of the seventy-nine, with item 27 half settled**: its unit question is answered, its band-placement rule is not (`TODOS.md`).
-Item 60 is **partly settled**: its specification side is done, and its data side is planned
-in [note 22](22_duty_family_gap_plan.md). Item 78 is partly settled too, on 2026-12-04: the
-definition and one process are done, and three parts are open. Item 79 is partly settled, on
+51, 53 and 56 on 2026-09-20, item 61 on 2026-09-24, item 24 on 2026-09-25, items 25, 65 and 66 and the unit half of item 27 on 2026-09-25, items 37, 62, 63 and 64 on 2026-09-26, when Alexandre decided them on PR #64, item 58 on 2026-10-01, items 69 and 70 on 2026-10-02, item 71 the same day, when Alexandre decided it on PR #81, items 72 and 73 the same day again, and item 74 the same day, when Alexandre decided note 23 and its phase 1 was built, and item 75 the same day again, when he chose the technical recoverable share, item 57 on 2026-10-07, when per-stream capture rates were built (note 24), and item 77 on 2026-10-16. Three more are settled by what the data and the specification now hold, recorded in the 2026-12-05 drift review: item 8 (by item 60's `electric_service` carrier, 2026-09-26), item 50 (spec §5.1 now defines a per-period span) and item 60 (both halves done by 2026-09-26) – **thirty-four of the seventy-nine items (numbered 1 to 79; 1a to 1c are follow-ups to item 1), with item 27 half settled**: its unit question is answered, its band-placement rule is not (`TODOS.md`).
+Items 27, 78 and 79 are **partly settled**. Item 27: see above. Item 78, on 2026-12-04: the
+definition and one process are done, and three parts are open. Item 79, on
 2026-12-05: drying has its own carriers and 97 eligibility rows are gone, and three parts are
 open. Each carries the decision inline, with the work
 items 1 and 36 leave behind in items 1a and 1b, and the work item 4 leaves behind in items 44
-and 45. The rest are undecided.
+and 45. The other **forty-two** are undecided.
 
 ## A. Questions that change the specification
 
@@ -42,7 +41,7 @@ These are the ones with a consequence outside the reference data.
    `coupling` field on §3.2 and no check that a multi-vector process was ever examined. Adding
    the field is the obvious enforcement point and is **not yet decided**: it would be required
    only where §3.3.1 gives the process more than one vector, and it would need populating
-   across the register's 376 rows.
+   across the register's 375 rows (376 when this was written; item 37 removed one).
 
 1a. **The eight processes the §3.2 rule reclassifies, and the counts that were wrong.** The
    earlier text here said `site_services` was "20 of 31" in lane `duty_b` and that 11 cases
@@ -147,16 +146,16 @@ These are the ones with a consequence outside the reference data.
 
    | # | Decision | Note |
    |---|---|---|
-   | 1 | **Scope** | Required only where §3.3.1 gives the process more than one vector — about **104 of 359 covered processes**, not all 376 register rows |
+   | 1 | **Scope** | Required only where §3.3.1 gives the process more than one vector — about **102 of 353 covered processes** (counted 2026-12-05 from `activity_process_energy_share.csv`: 353 processes carry an energy share, 102 of them on more than one vector), not all 375 register rows |
    | 2 | **Enum** | `coupled` / `uncoupled` / `alternative_technologies`, and whether to add `unexamined` so a backfill can be honest about what nobody has looked at |
-   | 3 | **Blocking or advisory** | Does an unclassified multi-vector process fail `make data-check`? Blocking is the point of the field, and it means ~104 rows must be classified before the table ships |
+   | 3 | **Blocking or advisory** | Does an unclassified multi-vector process fail `make data-check`? Blocking is the point of the field, and it means ~102 rows must be classified before the table ships |
    | 4 | **What the validator asserts** | The checks fall out of the enum: `uncoupled` ⇒ exactly one duty row; `alternative_technologies` ⇒ one duty row **and** more than one §3.16 row; `coupled` ⇒ more than one duty row, none tiered `fallback` once a ratio is sourced |
    | 5 | **Where it lives** | §3.2, not §3.3 — it is a property of the process, not of a duty |
-   | 6 | **Who backfills** | ~104 rows is a lane, not an afternoon |
+   | 6 | **Who backfills** | ~102 rows is a lane, not an afternoon |
 
    It cannot catch the five single-vector cases in 1b either way; nothing can.
 
-2. **§3.13 marked `duty_factor` and `peak_to_mean` required, and all 371 rows are blank.** No
+2. **§3.13 marked `duty_factor` and `peak_to_mean` required, and all 371 rows are blank (370 today).** No
    published load profile met the no-invention rule. *`DONE_loadshape.md`, Q1 and Q3.*
 
    **Answered 2026-09-16, in §3.13 of the live spec.** Both fields are now optional, and a
@@ -244,6 +243,11 @@ These are the ones with a consequence outside the reference data.
    attribution: the consuming unit looks like a fuel burner. An `other_service` intermediate
    would fix it; lane `units` needs the same carrier for 7 generic units. *`DONE_duty_b.md` Q3,
    `DONE_units.md` Q6.*
+
+   **Settled 2026-09-26, by item 60's `electric_service` carrier (§3.4).** The service carrier
+   is `electric_service`, not `other_service`. Counted 2026-12-05: no `OTH` row in
+   `activity_process_duty_profile.csv` sits on `electricity`; 64 are on `electric_service` and
+   4 on `motive_power`, and V34 (duties are services at a grade) leg (a) is blocking.
 9. **§3.16's `evidence_tier = sector_statistic` on the food-and-drink example is wrong by the
    statistic it cites.** DUKES 7.4 and ECUK U4 give food and drink a CHP share of 0.235, not the
    0.60 the example asserts, and the eligible unit there is `chp_gas_ccgt`. §3.2's arithmetic
@@ -254,6 +258,11 @@ These are the ones with a consequence outside the reference data.
 11. **§3.6's "must close on energy" and V2's round-trip are different tests**, and
     `boiler_lt_gas` passes one and fails the other. *`DONE_units.md`, Q9.*
 12. **`earliest_year` appears in §3.5's prose but not its field table.** *`DONE_units.md`, Q8.*
+    **Partly moved, checked 2026-12-05.** The field now has a row, but in §3.5.1's
+    `unit_eligibility` table (a per-process screen), not in §3.5's `unit` table, which has none.
+    §3.5's prose on D13 (a unit is family-or-node × fuel) still lists `earliest_year` among the
+    attributes that differ by fuel. Still to say: whether the field belongs on the unit or only
+    on the eligibility row, and if the latter, to reword that sentence.
 13. **`unit.min_viable_scale` and `unit_eligibility.min_duty` look like the same number in two
     places.** Neither has a source beyond the worked examples. *`DONE_units.md` Q4,
     `DONE_eligibility.md` Q3.*
@@ -295,7 +304,8 @@ These are the ones with a consequence outside the reference data.
     carrier on either side of the lineage join. *`DONE_lineage.md`, Q5.*
 22. **Eight carriers the options library's `displaces` column needed and the set lacks**: ammonia,
     biochar, raw biogas, HVO, petroleum coke, refinery fuel gas, marine gas oil, bio-feedstock.
-    *`DONE_eligibility.md` §2.*
+    *`DONE_eligibility.md` §2.* **Seven today (2026-12-05):** `carrier.csv` now holds `ammonia`;
+    the other seven are still absent.
 
 ## C. Questions about the heat-grade bands
 
@@ -309,7 +319,8 @@ These are the ones with a consequence outside the reference data.
     `grade_out` 2 with unchanged coefficients. `heat_pump_spc_air`, `resistance_heater_spc`
     and `heat_exchanger_spc_steam` stay at band 1: nothing sourced puts their supply above
     60 °C, so a space-heat heat pump cannot serve an LPHW duty — a real limit, not a data
-    gap. The 19 `SPC` rows this item made unservable are servable.
+    gap. The 19 `SPC` rows this item made unservable are servable. **Since 2026-10-02 (item 73),
+    34 of the 48 `SPC` rows sit at band 1 (`heat_lt60`) and 14 at band 2 (`heat_60_100`).**
 25. **Refinery steam is band 4 and every CHP tops out at band 3.** *`DONE_default_unit.md`, Q2.*
     **Still open, 2026-09-25:** two rows now, `utilities_steam` and `alkylation`'s steam share.
     The eligibility rebuild (note 22 Task 10) no longer lets `refinery_process_heat_gas`, a
@@ -355,7 +366,8 @@ These are the ones with a consequence outside the reference data.
     high-temperature unit — the report's electric tunnel kiln is "Ceramics only" and at TRL 5–6,
     and no sourced induction-furnace cost was found — and a coal-fired one, so Foundry
     `melting_holding` keeps a coal furnace default that cannot reach rank 6, though the gas kiln
-    now serves the row.
+    now serves the row. **Count on 2026-12-05:** 18 of the 27 `HTH` rows sit at rank 6
+    (`heat_gt1000`); the 13 above were the count on 2026-09-25.
 
 ## D. Questions about units and costs
 
@@ -388,6 +400,7 @@ These are the ones with a consequence outside the reference data.
     two gas-fired boilers on works gases, two finishing processes): build the units or record
     them out of scope. *`DONE_lineage.md`, Q6.*
 32. **Is 137 units the right size?** The brief expected about 98 before hybrids. *`DONE_units.md`, Q7.*
+    **148 today (2026-12-05):** 104 converter, 15 generator, 13 abatement, 12 hybrid, 4 storage.
 33. **Multi-fuel kilns are one-to-many in the lineage**; V1b needs an apportioning rule to be
     exact. *`DONE_lineage.md`, Q1.*
 34. **Should the CHP share apply to `LTH` as well as `STM`?** Four rows drop if not.
@@ -448,6 +461,7 @@ These are the ones with a consequence outside the reference data.
 39. **`Mill`, Laboratory, Post Office Sorting Centre and Vehicle repair cannot be crosswalked** to
     COMIT and may not be modellable through V1b. *`DONE_duty_b.md`, Q9 and Q10.*
 40. **`references.csv` has nine sources duplicated under two ids each.** *`DONE_duty_b.md`, Q8.*
+    **Ten today (2026-12-05):** ten URLs carry two ids each, and three titles do.
 41. **`retrofit_to` is empty on all 397 rows of `emissions_source_classification.csv`**, so the
     retrofit lineage cannot be derived from it. *`DONE_lineage.md`, §10.*
 42. **`compressed_air`: §3.13's example list says `standing`, the food-and-drink example says
@@ -513,7 +527,7 @@ These are the ones with a consequence outside the reference data.
     not** `is_indirect` — summed across carriers and roles. No new field and no new enum
     value: `is_indirect` already existed on §3.4 and already carried exactly this meaning.
 
-    **The counts.** 84 rows in `unit_input_output.csv` draw a `primary` carrier as
+    **The counts (2026-09-16).** 84 rows in `unit_input_output.csv` draw a `primary` carrier as
     `aux_input`, across 35 units. 29 are `electricity` and stay zero-rated at the unit, because
     §7.8 charges an indirect carrier on the import — that is the whole reason `is_indirect` is
     the right discriminator rather than a new flag. The other **55 are combustible** and now
@@ -575,13 +589,12 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     21's admission screen drops them and names the gap; the prices are still owed, and the
     hydrogen trajectory in particular is a scenario assumption rather than a lookup.
     *Note 21 §3.2.*
-49. **Forty-one units cannot be fully costed.** Fifteen have blank `capex`, thirteen blank
-    `lifetime`, fifteen blank `fixed_opex`, and twenty-six carry no `unit_input_output` rows
-    at all; three more — `lime_kiln_fluidbed_wdf`, `refinery_fixed_mix_gas` and
-    `refinery_flexible_mix_gas` — declare a `fuel_carrier_id` in `unit.csv` and carry no
-    `fuel_input` row, so they burn a declared fuel for free. They are reachable through 387
-    of `unit_eligibility.csv`'s 2612 rows across 40
-    activities, 129 of those rows on heat or steam processes. `unit.csv:12`
+49. **Forty units cannot be fully costed.** (Forty-one when raised on 2026-09-16; recounted
+    2026-12-05.) Fifteen have blank `capex`, thirteen blank `lifetime`, fifteen blank
+    `fixed_opex`, and twenty-five carry no `unit_input_output` rows at all, 37 distinct units;
+    three more (`lime_kiln_fluidbed_wdf`, `refinery_fixed_mix_gas` and
+    `refinery_flexible_mix_gas`) declare a `fuel_carrier_id` in `unit.csv` and carry no
+    `fuel_input` row, so they burn a declared fuel for free. `unit.csv:12`
     `heat_exchanger_lt_steam` is the sharpest case: `capex` 0, `fixed_opex` 0 and no
     coefficients, so it produces low-temperature heat from nothing. `make data-check` reports
     green on all of it; note 21 adds an advisory count to `make data-report`. Some of these
@@ -589,15 +602,21 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     filling wholesale. *Note 21 §3.2; learning `comit-make-check-is-green-but-blind`,
     2026-09-16.* **Reach narrowed 2026-09-25:** the family rows of `unit_eligibility.csv` are
     rebuilt from the join and admit no incomplete unit, so the 40 units now reach 50 of its
-    3,207 rows, all of them worked-example or options rows (note 22 Task 10).
+    3,676 rows (3,207 when this was narrowed, 3,773 before item 79 removed 97), all of them
+    worked-example or options rows (note 22 Task 10). The live counts are kept in
+    `CLAUDE.md`, section "Data caveats worth knowing before quoting a number".
 50. **§5.1's uniform timestep does not hold against the data.** The spec writes
     $y_t = y_{t_0} + \Delta t$ and $\ell_u = \lceil L_u / \Delta \rceil$, but
     `scenario_parameters.csv` runs 2021, 2025, 2030, 2035, 2040, 2045, 2050 — a four-year
     first gap and five-year gaps thereafter. Every present-value factor and lifetime
     conversion from $t = 1$ onward is affected. Note 21 carries an explicit year vector; the
     specification is owed the correction. *Note 21 §6.4.*
+
+    **Settled, checked 2026-12-05.** Spec §5.1 now defines $\Delta_t = y_{t+1} - y_t$ per period,
+    gives the reference scenario's $(4, 5, 5, 5, 5, 5, 5)$, and keeps a single $\Delta$ only as a
+    shorthand for the uniform case.
 51. **`activity_process_duty_profile.csv` carries no mass carrier, so no D5 mass duty can be
-    derived.** Its 427 rows name 26 distinct `carrier_id` values and neither `cement` nor
+    derived.** Its 427 rows (2026-09-20) name 26 distinct `carrier_id` values and neither `cement` nor
     `clinker` is among them; every row is an energy or service carrier. `Cement Works`'s
     `cement_grinding` row is classified `MOT` on `motive_power` at `duty_share` 1.00000, so
     note 21 §3.3's minimal A2 — which reads `activity_process_register` and this table and
@@ -768,7 +787,7 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     `Z^carbon = Σ d_{c,t} charged − credit`, recomputes the credit from the reference CSVs
     rather than from `build.biogenic_capture_weights` so the two sides stay independent,
     and requires the credit to be non-zero at `mvp-cement` so the new leg is actually
-    exercised. It is renamed to match. `make check` is green: 25 blocking data checks, up
+    exercised. It is renamed to match. `make check` is green (2026-09-20): 25 blocking data checks, up
     from 24, and 180 tests.
 
     **What the fix did not touch:** the *blend* is still wrong in the way item 57 describes,
@@ -896,6 +915,11 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     grade) leg (a), which turns blocking when they move. All nine `OTH` rows on
     `electric_service` are servable; the three on `motive_power` are not, because only
     coefficient-less `generic_process_*` units are admitted there (note 22 Task 7).
+
+    **Settled, counted 2026-12-05.** Both open parts are done: no `OTH` row sits on
+    `electricity` (64 are on `electric_service`, 4 on `motive_power`), Mineral Production - Gas
+    `power_generation` left the register (item 37), and `validate_carb3_data.py` holds
+    `UNIT_FAMILIES` as the eleven duty families plus `EN`.
 61. **Should `cooling` be graded?** §3.4 makes it one ungraded carrier. The 17 `REF` duties span
     very different temperatures: cold stores and chilling at an abattoir or creamery, glycol
     at a brewery, chilled water for a wafer fab's HVAC, and cooling-tower water at a
@@ -998,6 +1022,9 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     (`VOITH_US5379528`), and steam-heated drying on high-pressure steam at 190–240 °C in
     refining (`BEIS_IFS2018` Table 6) — but the 10% loss is not: it is a fallback, `confidence`
     low. The unit is back in the join rebuild.
+    **Restated 2026-12-05 (item 79):** the primary output is now `drying_100_150`, the same rank
+    as `heat_100_150`; the `heat_150_400` input at −1.11111 and `grade_out` 3 are unchanged, and
+    the unit has no other input row.
 65. **Three `OTH` rows on `motive_power` sit at gas-only processes.** Aircraft works, Factory and
     Industrial NEC `other_process` carry a bundled overhead as motive power, and their energy
     profile says the process burns only gas (engine test cells). `motor_elec` now serves them as
@@ -1021,6 +1048,8 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     *Note 22 Task 10, 2026-09-25.* **Confirmed 2026-09-25 (PR #64) and written into the live
     spec §3.5.1**, with a table of the two groups and the carrier match for non-gradeable
     services; §3's *Section last updated* line is bumped and the generated documents rebuilt.
+    **Since 2026-12-05 (item 79)** drying is a grade family of its own, so a `DRY` duty is served
+    through its own drying bands and not through these two groups.
 
 67. **Non-energy use (§7.10) vs A6 fuel CO₂ derivation – which scope?** `petroleum_products_misc`
     appears in `unit_input_output.csv` on ten rows. It is a `fuel_input` of one CHP
@@ -1276,7 +1305,8 @@ gap (58). **Items 51 and 53 are now closed** and carry their resolution inline.
     `economiser_flue_condensing` (0.001407 PJ) beside it, as a result.
 
 74. **All reject heat is one carrier, so recovering it costs the same whatever made it.** All 65
-    `reject` rows land on `heat_lt60` at 0.12027 × fuel input (capped at the unit's losses, item
+    `reject` rows (on 2026-10-02; 62 today, 34 on `heat_lt60` and 28 on the five source-class
+    carriers) land on `heat_lt60` at 0.12027 × fuel input (capped at the unit's losses, item
     70), and `heat_pump_lt_reject` is the only unit that draws them. A gas boiler's clean flue, a
     CHP's exhaust, a chiller's condenser and a spray dryer's humid, powder-laden exhaust are
     therefore equally easy to recover, at the same temperature and the same cost, which no

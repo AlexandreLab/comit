@@ -1,5 +1,7 @@
 # Reject heat by source, and what it costs to recover: the plan
 
+> **Status (2026-12-05):** Partly built: phase 1 built 2026-10-02 (three of the six planned recovery units, the five source-class reject carriers, V36 (reject heat is carried by source class) blocking); phase 2 (the 34 process-exhaust rows) and the three units that wait on a cost source are open.
+
 *Written 2026-10-02 and revised the same day after an engineering review (section 9). Answers
 [note 20](20_reference_data_open_questions.md) item 74. **Phase 1 was built the same day, under
 the owner's decisions of section 6; section 10 says what was built, what was left out and why,
@@ -199,7 +201,7 @@ detail.*
 ## 7. Tasks
 
 Each task names its goal, the files it may change, the rule its evidence must meet, and how it is
-verified. Tasks 2 and 3 are research and can run in parallel. **Task 5 is one change:** data,
+verified. *Built status (2026-12-05): tasks 1 to 5 were carried out for phase 1 only, and Task 5 added three of its six recovery units (`economiser_flue_condensing`, `recovery_engine_exhaust`, `heat_pump_chiller_condenser`); `economiser_flue_solid_liquid`, `desuperheater_chiller` and `recovery_dryer_exhaust` are not in `unit.csv`, for want of a cost source (section 10.1, point 6).* Tasks 2 and 3 are research and can run in parallel. **Task 5 is one change:** data,
 code, tests and the re-run land together, because `make check` runs the `carb3` tests on
 pre-push and moving the reject rows breaks tests the moment the data changes.
 
@@ -398,6 +400,8 @@ chillers rejecting 0.0874 PJ/yr against the heat pump's 0.01178.
 the spec's §3.4, §3.5, §3.6, §5.5, §5.7 and §10 say all of the above.
 
 ### 10.4 What the three premises do now
+
+*These objectives are dated snapshots (2026-10-02). Later changes, notably the per-stream capture rates of [note 24](24_ccs_per_stream_capture_plan.md) and the data re-solves after it, moved them; the current objectives are in `carb3/README.md`.*
 
 | Premise | Objective before | After | Why |
 |---|---|---|---|

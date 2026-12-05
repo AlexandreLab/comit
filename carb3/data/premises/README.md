@@ -27,13 +27,14 @@ product duty**. The duty profile carries no mass carrier anywhere, so a cement w
 Mt/yr cannot come from it; §3.1.2 says the throughput row on an exportable product *is*
 that duty. See [finding 6](#findings-for-the-reference-data).
 
-**`premise_record` carries a `cluster_id` that §3.1 does not define.** §3.7's rule is that
+**`premise_record` carries a `cluster_id`, which §3.1 now defines.** §3.7's rule is that
 A1 assigns the nearest in-scope cluster on ingest, and A1 is out of scope, so C9
 (infrastructure availability) has nothing to read unless the assignment is written down.
 `mvp-cement` is `humber` and the two Food Processing Centres are `mersey`, matching the two
 worked examples' own §6.2. A premise with no `cluster_id` is treated as outside every
-cluster. Recorded as a specification gap in
-[note 20](../../../docs/notes/20_reference_data_open_questions.md) item 58.
+cluster. It was recorded as a specification gap in
+[note 20](../../../docs/notes/20_reference_data_open_questions.md) item 58, before §3.1 gained
+the field.
 
 **Four tables were commissioned; six are written.** `premise_process_vintage`, the fourth, was merged into `premise_process_unit` on 2026-10-01, because the two held the same units and the same shares twice. `premise_connection`, `premise_energy`
 and `premise_throughput` are the three §3.1 companions. §3.1 declares `premise_energy`

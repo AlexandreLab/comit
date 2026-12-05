@@ -1,5 +1,7 @@
 # 19 — The worked examples as diagrams
 
+> **Status (2026-12-05):** Partly current: a hand-written mirror of the two worked examples, with no generator; only the rows named in the drift review of this date were re-checked (the entity name `unit_input_output` and the gradeable-carrier count), so figures elsewhere may lag the examples after the reject-heat (note 23) and drying-carrier (note 25) re-solves. The examples win where they differ.
+
 The two worked examples —
 [cement](../specs/2026-08-28-carb3-site-energy-system-worked-example-cement.md) and
 [food and drink](../specs/2026-08-28-carb3-site-energy-system-worked-example-food-drink.md) —
@@ -46,7 +48,7 @@ flowchart LR
     RU["unit §3.5"]
     RE["unit_eligibility §3.5.1"]
     RH["unit_abatement_host §3.5.3"]
-    RK["unit_carrier_coefficient §3.6"]
+    RK["unit_input_output §3.6"]
     RD["process_duty §3.9"]
     RS["activity_process_energy_share §3.3.1"]
     RA["activity_default_unit §3.16"]
@@ -228,7 +230,7 @@ flowchart TB
     direction TB
     RC["<b>carrier</b> §3.4 — 23 rows, <b>9 gradeable</b><br/>heat_lt60 r1 · heat_60_100 r2<br/>heat_100_150 r3 · heat_150_400 r4<br/>drying_lt60 r1 … drying_150_400 r4, drying family<br/>cooling_0_15 r2, cooling family<br/>motive_power intermediate<br/><b>5 reject carriers, one per source class</b>: flue clean, flue solid/liquid,<br/>engine exhaust, dryer exhaust, chiller condenser<br/>co2_fuel_fossil charged · co2_fuel_biogenic zero_rated<br/><b>no co2_process at all</b>"]
     RU["<b>unit</b> §3.5 — 22 rows, fuel in the identity (D13)<br/>boiler_lt_gas 4.5 £m/(PJ/yr), grade_out 4<br/>boiler_lt_biomass <b>7.9</b>, α 0.82 — the D13 payoff<br/>heat_pump_lt_air 16.0, <b>grade_out 2</b><br/>heat_pump_ht 26.0, grade_out 3, grade_in_max 2<br/>chp_gas_turbine 38.0, L 25 · dryer_direct_gas 5.0, grade_out 4<br/>pv_rooftop 0.62 £m/MW, α 0.11, 6,500 m²/MW<br/>3 recovery units at unit.csv costs:<br/>heat_pump_chiller_condenser 21.3479, COP 3.95<br/>recovery_engine_exhaust 12.9808 · economiser 14.4867"]
-    RK["<b>unit_carrier_coefficient</b> §3.6<br/>boiler_lt_gas: heat_100_150 +1.00000, gas −1.13636,<br/>co2_fuel_fossil +63.74980 <i>derived</i><br/>chp_gas_turbine: heat +1.00000, gas −2.22220,<br/><b>electricity +0.77780 co-product</b><br/>dryer_direct_gas: <b>reject_dryer_exhaust +0.17650 role=reject</b><br/>chiller_electric: <b>reject_chiller_condenser +1.33330</b><br/>heat_pump_chiller_condenser: condenser −0.74680, COP 3.95<br/>boiler_lt_biomass: biomass −1.12360, η 0.89"]
+    RK["<b>unit_input_output</b> §3.6<br/>boiler_lt_gas: heat_100_150 +1.00000, gas −1.13636,<br/>co2_fuel_fossil +63.74980 <i>derived</i><br/>chp_gas_turbine: heat +1.00000, gas −2.22220,<br/><b>electricity +0.77780 co-product</b><br/>dryer_direct_gas: <b>reject_dryer_exhaust +0.17650 role=reject</b><br/>chiller_electric: <b>reject_chiller_condenser +1.33330</b><br/>heat_pump_chiller_condenser: condenser −0.74680, COP 3.95<br/>boiler_lt_biomass: biomass −1.12360, η 0.89"]
     RE["<b>unit_eligibility</b> §3.5.1<br/>boiler_lt_coal <b>max_share 0.00</b> — screened at this site<br/>chp_biomass_st min_duty 0.25 &gt; 0.07559 ⇒ <b>screened out</b><br/>hydrogen units earliest_year 2035<br/>heat_pump_ht earliest_year 2030<br/>recovery units pass min_viable_scale: all 3 offered"]
     RA["<b>activity_default_unit</b> §3.16 — <b>the entity this example turns on</b><br/>process_hot_water_and_steam STM: chp_gas_turbine <b>0.60</b><br/>evidence_tier sector_statistic, DUKES Table 7 / CHPQA<br/>boiler_lt_gas 0.40, derived, residual<br/>LTH and SPC: boiler_lt_gas 1.00"]
     RS["<b>activity_process_energy_share</b> §3.3.1<br/>gas → boiler 0.62, direct_heating 0.31, site_services 0.07<br/>elec → motors 0.45, refrigeration 0.25,<br/>site_services 0.20, compressed_air 0.10"]
@@ -351,7 +353,7 @@ pair. This is that table; where both land on the same branch it says so.
 | `area_evidence_tier` §3.10 | would be **`proxy`** (no `available_area`); C12 not built in the slice | **`measured`**: 12,000 m² surveyed |
 | `mix_evidence_tier` §4.1 | tier 1 **`site_known`**: the kiln units' `capacity_share` is stated | tier 3 **`activity_default`**: three units share gas |
 | §7.6 reconciliation | **skipped**: no measured emissions | **skipped**, `emissions_year_unmatched` |
-| Gradeable carriers §3.4 | `heat_lt60` only, as reject; C10 has nothing to filter | **five**, four heat and one cooling; C10 has 36 `h` variables, all in the heat family |
+| Gradeable carriers §3.4 | `heat_lt60` only, as reject; C10 has nothing to filter | **nine**, four heat, four drying and one cooling; C10 (the grade cascade) has 72 `h` variables, six pairs in each of the heat and drying families |
 | `co2_process` | **446.25 kt/yr** at 2021, untouched by fuel switching | **absent**: no mass denominator |
 | Infrastructure §3.7 | CO₂ transport from 2030, **hydrogen never** | **hydrogen at 2035**, CO₂ transport never |
 | Onsite generation | none in the model; PV gets no variable in the slice | PV **and** an existing CHP, 30% of load |

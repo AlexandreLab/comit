@@ -34,7 +34,8 @@ Cement, Ceramics, Chemicals, Construction, Electrical engineering, Food & drink,
 Glass, Iron & steel, Lime, Mechanical engineering, Non-ferrous metals, Other,
 Paper, Refineries, Textiles, Vehicles.
 
-NAEI → COMIT renames / merges (18 → 16):
+NAEI → COMIT renames / merges (18 → 16; the same fold is also tabulated in
+[note 11](11_sector_coverage_and_carb3_mapping.md), section 1):
 
 | NAEI `IPM_sector` | Modelled COMIT sector |
 |---|---|

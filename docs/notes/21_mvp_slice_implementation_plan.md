@@ -1,5 +1,7 @@
 # The pre-M2 demonstration slice — implementation plan
 
+> **Status (2026-12-05):** Built 2026-09-19 to 2026-09-20 (first commit 0f9ed6a), all fourteen tasks T1 to T14 (section 11) done; the slice solves `mvp-minimal`, `mvp-dairy` and `mvp-cement` (`carb3/README.md` has the current objectives). Read as a plan written before the build: counts, line numbers and the stack description below are as at 2026-09-19 to 2026-09-20 unless a "now" note says otherwise.
+
 *Written 2026-09-18, revised 2026-09-19 after `/plan-eng-review`, and again 2026-09-20
 once the cement premise actually ran. Plans the first Python build of the CaRB3 site energy
 system: a running least-cost model over three synthetic premises, on the real reference
@@ -65,6 +67,8 @@ removed, never added.
 
 $$\min \; Z = \sum_{t} \delta_t \big( Z^{\text{capex}}_t + Z^{\text{opex}}_t + Z^{\text{fuel}}_t + Z^{\text{carbon}}_t \big)$$
 
+(The table below also takes $Z^{\text{exp}}$ in, narrowly, so five of the spec's eight objective terms are in the slice; `COST_TERMS` in `carb3/src/carb3/ledger.py` lists five. The formula as first written omits it.)
+
 with $\delta_t$ the present-value factor at the `discount_rate` of 0.035 held in
 `scenario_parameters.csv`, and capex annuitised over each unit's `lifetime`.
 
@@ -107,8 +111,10 @@ the §7.7 allocation layer rather than to the objective.
 | $x_{c,t}$ export | **In**, narrowly | Restored 2026-09-20. Without it no capture train can ever be built; see below. Site-level, for the same reason $m_{c,t}$ is |
 | $w_{k,t}$ reinforcement | Out | C11 out |
 
-**Why $d_{c,t}$ is not optional.** `unit_input_output.csv` carries **59 rows with
-`role = reject`**, from 59 distinct units, every one of them into `heat_lt60`.
+**Why $d_{c,t}$ is not optional.** `unit_input_output.csv` carried **59 rows with
+`role = reject`**, from 59 distinct units, every one of them into `heat_lt60` (as at
+2026-09-19; now 62 `reject` rows from 62 units, 34 on `heat_lt60` and 28 on five source-class
+reject carriers, see [note 23](23_reject_heat_recovery_plan.md) section 10).
 `carrier.csv` makes `heat_lt60` an `intermediate` at `grade_rank` 1, `may_dispose` TRUE,
 `may_import` FALSE — and exactly one unit in the whole table consumes it,
 `heat_pump_lt_reject`. Grade 1 is the bottom, so there is nothing to cascade *to*. With no
@@ -184,6 +190,8 @@ what is vented, and only the vented half carries a charge.
 | C11 connection capacity | Out | Needs the §5.6 peak rebuild, which is a milestone of its own |
 | C12 siting cap | Out | Exists because PV is otherwise unbounded; no area-bound units in scope |
 
+*Since written:* two constraints were added to the slice that this inventory does not list. C13 (a cap is not routed through a consumer) is built in `carb3/src/carb3/build.py`, and C14 (a capture train treats its hosts' flue gas) is built there too, per [note 24](24_ccs_per_stream_capture_plan.md). The slice therefore has nine of the spec's fourteen constraints.
+
 **C9 is partly in, and it is the better-sourced gate.** `infrastructure_scenario.csv`
 carries 63 `co2_transport` rows across nine clusters: **four turn available at 2030 —
 `teesside`, `humber`, `humber2`, `mersey` — and five never do.** That is a real statement,
@@ -219,16 +227,16 @@ reads it" is corrected in the same commit**: the directory is now an input to `c
 
 | Table | Rows | What the model takes from it |
 |---|---|---|
-| `carrier.csv` | 44 | `carrier_kind`, `grade_rank`, `may_import`, `may_dispose`, `is_indirect`, `biogenic_fraction`, `carbon_charge` |
-| `unit.csv` | 137 | `capex`, `fixed_opex`, `lifetime`, `availability_factor`, `capacity_to_activity_factor`, `grade_out`, `grade_in_max`, `duty_family` |
-| `unit_input_output.csv` | 446 | Signed coefficients $\iota_{u,c,\theta}$ by role, **including `reject` and `emission`** |
-| `unit_eligibility.csv` | 2612 | $U_q$, **and** `earliest_year`, `max_share`, `min_duty` |
+| `carrier.csv` | 44 (now 57) | `carrier_kind`, `grade_rank`, `may_import`, `may_dispose`, `is_indirect`, `biogenic_fraction`, `carbon_charge` |
+| `unit.csv` | 137 (now 148) | `capex`, `fixed_opex`, `lifetime`, `availability_factor`, `capacity_to_activity_factor`, `grade_out`, `grade_in_max`, `duty_family` |
+| `unit_input_output.csv` | 446 (now 477) | Signed coefficients $\iota_{u,c,\theta}$ by role, **including `reject` and `emission`** |
+| `unit_eligibility.csv` | 2612 (now 3676) | $U_q$, **and** `earliest_year`, `max_share`, `min_duty` |
 | `scenario_parameters.csv` | 155 | `import_price`, `carbon_price`, `discount_rate`, `ef_natural_gas`, `ef_electricity` |
-| `activity_process_duty_profile.csv` | 427 | Duty structure: which duties, on which carrier, at which `grade_rank` |
-| `activity_process_register.csv` | 376 | The process set behind each `carb3_activity` |
+| `activity_process_duty_profile.csv` | 427 (now 538) | Duty structure: which duties, on which carrier, at which `grade_rank` |
+| `activity_process_register.csv` | 376 (now 375) | The process set behind each `carb3_activity` |
 | `infrastructure_scenario.csv` | 189 | C9's gate on CO₂ transport: 63 `co2_transport` rows, `available` by cluster and period |
 
-Row counts are as at 2026-09-19 and are descriptive, not asserted. `infrastructure_scenario.csv` was added on 2026-09-20 with C9's partial return (§2.3); `scenario_parameters.csv` gained seven `co2_transport_tariff` rows on the same day and is now 162.
+Row counts are as at 2026-09-19 and are descriptive, not asserted. `infrastructure_scenario.csv` was added on 2026-09-20 with C9's partial return (§2.3); `scenario_parameters.csv` gained seven `co2_transport_tariff` rows on the same day and is now 162. The counts in the Rows column were re-counted on 2026-12-05 and the current figure is beside each; `infrastructure_scenario.csv` is unchanged at 189.
 
 **`unit_eligibility.csv` is a three-table join, not a lookup.** It is keyed
 `(unit_id, carb3_activity, process_id)` — by *process*, not by duty — with no carrier or
@@ -254,11 +262,11 @@ every drop is listed by `unit_id` with its reason in the run report.
 |---|---|---|
 | `capex` present and non-blank | A blank is read as zero and the unit is built free | 15 units blank |
 | `lifetime`, `fixed_opex`, `availability_factor`, `capacity_to_activity_factor` present | Annuitisation and C2 are undefined without them | 13, 15, 13, 13 units blank |
-| At least one `unit_input_output` row | No rows means no consumption, so output is free | 26 units |
+| At least one `unit_input_output` row | No rows means no consumption, so output is free | 26 units (as at 2026-09-19; 25 of 148 now) |
 | `fuel_input` row present where `unit_class` requires one | Same failure one step along | 37 have none, not all wrongly; but 3 — `lime_kiln_fluidbed_wdf`, `refinery_fixed_mix_gas`, `refinery_flexible_mix_gas` — declare a `fuel_carrier_id` and burn it free |
 | **Every consumed carrier has an `import_price` for every period, or is produced on site** | Otherwise the fuel is free | **Only 4 of 15 `may_import` carriers are priced for every period** |
 
-**The worked example of why.** `unit.csv:12`, `heat_exchanger_lt_steam`: `capex` 0,
+**The worked example of why** (the `file:line` citations here are as at 2026-09-19; the eligibility file was rebuilt since, note 22 Task 10). `unit.csv:12`, `heat_exchanger_lt_steam`: `capex` 0,
 `fixed_opex` 0, and no `unit_input_output` rows at all. It produces low-temperature heat from
 nothing, for nothing, and `unit_eligibility.csv:1644-1646` makes it eligible on
 `hot_water_sterilisation_cleaning`, `scalding_singeing` and `steam_hot_water` — the dairy's
@@ -278,7 +286,7 @@ whose price is missing, which is precisely what
 [note 20](20_reference_data_open_questions.md) needs to record.
 
 The same check lands in `validate_carb3_data.py` as an **advisory** count surfaced by
-`make data-report`, not by `make data-check`. Making it blocking would turn 41 units red and
+`make data-report`, not by `make data-check`. Making it blocking would turn 41 units red (40 of 148 now) and
 break the green baseline note 18's M1 exit depends on, in the same commit as an unrelated
 package.
 
@@ -439,6 +447,8 @@ period, staggered only where `earliest_year` gates a technology.
 
 ### 4.4 The CO₂ transport tariff, and how much the answer leans on it
 
+> **Superseded by [note 24](24_ccs_per_stream_capture_plan.md) (built 2026-10-07, re-solved 2026-10-12).** This section records the defect as it stood: the `ccs_amine` coefficients were fixed stream masses and capped capture at 0.02276 Mt/yr. They are now capture rates (-0.9 of each hosting stream), `mvp-cement` captures 0.511187 Mt/yr from 2035, its objective is £3,640.0994m (`carb3/README.md`), and the breakeven tariff below no longer holds. Keep the section as the "before".
+
 The tariff is an assumption, not a lookup (§2.2), so the number that matters is not the
 objective at £40/t — it is the tariff at which capture stops paying. **Against the
 reference tables as this section was first written, that number did not exist: capture was
@@ -518,6 +528,7 @@ as a fixed blend can only run at the premise it was written for. Recorded as ite
 ```
 carb3/                          # new; R/ is untouched
   pyproject.toml                # linopy, pandas, xarray, pandera, pydantic, pyarrow; HiGHS pinned
+                                #   (pandera and pydantic are declared, and nothing in src/ imports either)
   src/carb3/
     load.py                     # reference + premise tables -> typed records; the §3.2 screen
     sets.py                     # minimal A2; Q, U, U_q via the three-table join; C10 widening;
@@ -530,10 +541,10 @@ carb3/                          # new; R/ is untouched
   tests/
 ```
 
-The five top-level modules remain; the `report/` subpackage renders the site report. One line, `^carb3$`, is added to `.Rbuildignore` so `R CMD check` ignores the directory.
+The five top-level modules remain; the `report/` subpackage renders the site report. As built (2026-12-05) the tree also holds `src/carb3/__main__.py` (the command-line entry point), `carb3/README.md`, `carb3/uv.lock`, `data/reference_mvp/` (generated tables), `data/build_reference_mvp.py` and `data/scenarios/duty_scale_index_example.csv`. One line, `^carb3$`, is added to `.Rbuildignore` so `R CMD check` ignores the directory.
 
-**Nothing in the stack is installed today.** Of numpy, pandas, xarray, linopy, highspy,
-pandera and pyarrow, only `pydantic` is present. The slice introduces a second Python
+**Nothing in the stack was installed when this was written (2026-09-19); it is now installed through `carb3/uv.lock`.** Of numpy, pandas, xarray, linopy, highspy,
+pandera and pyarrow, only `pydantic` was present. The slice introduces a second Python
 environment, and the stdlib-only generators under `docs/notes/examples/` must not share it.
 
 ### 5.2 Infeasibility is an expected outcome, not an error
@@ -629,6 +640,8 @@ layer is not yet in scope, so consumption and its carbon intensity are both unas
 
 ### 6.4 Periods are a vector, not a formula — a spec defect
 
+*Closed: the live spec's §5.1 now states that the periods are data, not a formula, and converts lifetimes against actual years.*
+
 Spec §5.1 assumes a uniform timestep: $y_t = y_{t_0} + \Delta t$ and
 $\ell_u = \lceil L_u / \Delta \rceil$. **The real periods are 2021, 2025, 2030, 2035, 2040,
 2045, 2050 — a 4-year first gap and 5-year gaps thereafter.** Neither formula holds.
@@ -667,7 +680,7 @@ specification a change.
 
 | Thing | Reused? |
 |---|---|
-| `docs/notes/examples/comit_mini_linopy.py` | **Yes.** 131 lines, two sites, three techs, three years, with a hand-computed optimum in its docstring and an honest note on degeneracy. It does not run today (no pandas). It is the reference for objective shape and for `build.py`'s linopy idiom. The first draft of this plan did not mention it |
+| `docs/notes/examples/comit_mini_linopy.py` | **Yes.** 131 lines, two sites, three techs, three years, with a hand-computed optimum in its docstring and an honest note on degeneracy. It did not run when this was written (no pandas); `carb3/` now has a uv environment with pandas, though the generator folder stays stdlib-only. Not re-run. It is the reference for objective shape and for `build.py`'s linopy idiom. The first draft of this plan did not mention it |
 | The 13 reference tables under `docs/notes/data/` | **Yes**, read unmodified through a configurable root |
 | `validate_carb3_data.py` | **Yes**, extended with the advisory cost-completeness count |
 | The two worked examples and their `MF-22`/`MF-23` fixtures | **Partly.** Their §1 premises are cut down into the synthetic tables; their expected tables are M2's gate, not this slice's |
@@ -701,17 +714,17 @@ Post-MVP: where to go next. Ordered by value; dependencies on later items are no
 
 3. **Survival tiers 2 and 3 with vintage_default defined** – Tier 1 vintage is all that exists today; tiers 2 and 3 require `activity_default_unit` and a `vintage_default` scenario setting (§5.3.1; it is not a per-unit column), which the stock model supplies.
 
-4. **Emissions output table (note 12 categories)** – Eight parquet tables today; add the emissions ledger with CO₂ flow by carrier, period, fate (vented / captured) and evidence tier (accounted / allocated).
+4. **Emissions output table (note 12 categories)** – Eight parquet tables today (`LEDGER_TABLES` in `carb3/src/carb3/ledger.py`, still eight); add the emissions ledger with CO₂ flow by carrier, period, fate (vented / captured) and evidence tier (accounted / allocated).
 
 5. **V10 (determinism)** – Requires the lexicographic tie-break over $(\texttt{unit\_id}, \texttt{carrier\_id}, \texttt{role})$ on M2's gate.
 
 6. **§7.8 indirect emissions on electricity imports** – A unit consuming imported electricity is charged the grid carbon factor per §7.8; requires the allocation layer.
 
-7. **A3 and A4** – The energy-share split and the carrier-mix tiering, both today unwritten; A3 feeds forward to §3.1.1's duty derivation.
+7. **A3 and A4** – The energy-share split and the carrier-mix tiering, both today unwritten (A4, the carrier-mix rule, is now written in spec §4.1 but not implemented in `carb3`); A3 feeds forward to §3.1.1's duty derivation.
 
 8. **A7 relaxation ladder** – Six of eight rungs above what is built (C10 and C1 alone); the machinery is there, the step function on infeasibility is not.
 
-9. **C6 and C7** – Unit stability (a two-legged ramp limit, still a pure LP) and known changes (announced retirements and expansions); both MustHave features.
+9. **C6 and C7** – Unit stability (a two-legged ramp limit, still a pure LP) and known changes (announced retirements and expansions); both are Could (`MF-51`, as the constraint inventory in section 2.3 says), not MustHave.
 
 10. **C11 with T23 and C12** – Connection capacity and siting bounds; C11 gates CHP and infrastructure, C12 gates PV; T23 (complete §5) owns both.
 
@@ -759,7 +772,7 @@ Synthesized from the review's findings. Each derives from a specific finding abo
   - Files: `carb3/src/carb3/load.py`
   - Verify: `heat_exchanger_lt_steam` and `boiler_lt_hydrogen` both dropped with reasons
 - [x] **T3 (P0, human: ~2 days / CC: ~60min)** — build — Restore $d_{c,t}$ gated on `carrier_kind`, add its term to C8, charge carbon on venting per §5.4
-  - Surfaced by: Outside voice issue 11 — 59 `reject` rows into `heat_lt60`; 34 `co2_process` producers, 2 consumers
+  - Surfaced by: Outside voice issue 11 — 59 `reject` rows into `heat_lt60` (62 now, see section 2.2); 34 `co2_process` producers, 2 consumers
   - Files: `carb3/src/carb3/build.py`
   - Verify: `boiler_lt_gas` runs without a co-built reject heat pump; `mvp-cement` solves
 - [x] **T4 (P1, human: ~1 day / CC: ~40min)** — sets — Build $U_q$ as the three-table join; honour `earliest_year`, `max_share`, `min_duty`; rule for the 142 blank-`process_id` rows

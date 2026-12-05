@@ -1,11 +1,13 @@
 # COMIT output data schema — what a model run actually produces
 
+> **Status (2026-12-05):** Partly built: sections 1 to 7 describe the real output of the R model (built); section 8, the tidy schema for headless consumption, is a proposal, not built (there is no CLI or parquet writer in `R/`).
+
 **Question this note answers:** after COMIT solves, what does it hand back? What are the tables, what are the exact field names and types, what is the grain (one row = what?), and — concretely — what does the output look like for a *single site*?
 
 Written as a reference for anyone consuming COMIT outputs programmatically (dashboards, Python post-processing, headless pipelines — see [07](07_high_level_testing_strategy.md) and [08](08_python_redesign_approach.md)).
 
 Everything below was extracted from a real run:
-`outputs/comit_output_20260729_15h14m59s.zip` (package version 1.4.0, run 2026-07-29, public/artificial input data).
+`outputs/comit_output_20260729_15h14m59s/` (the unzipped folder; package version 1.4.0, run 2026-07-29, public/artificial input data).
 
 ---
 
@@ -387,6 +389,8 @@ Everything else — field names, types, domains, year columns, units — is unch
 ---
 
 ## 8. A tidy target schema for headless consumption
+
+*Proposal, not built: no headless contract, CLI or parquet writer exists in `R/` or `tools/`.*
 
 For the integration work in [07](07_high_level_testing_strategy.md) / [08](08_python_redesign_approach.md), the wide-year Excel layout is the wrong interchange format. A single long table keyed consistently is far easier to validate, diff and join:
 
