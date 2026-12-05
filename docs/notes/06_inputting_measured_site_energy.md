@@ -120,15 +120,16 @@ unmanageable). Two further options, one data-led and one a proper code feature.
 All site heterogeneity within a sector is a **single scalar per site**:
 
 ```r
-# R/fct_sites.R (get_site_demand)
+# R/fct_sites.R (site_demand)
 scaling_factor_within_sector = total_MtCO2 / total_sector_emissions
 ```
 
 That one number multiplies *everything* for the site — its demand
 (`fct_sites.R`, `demand = demand * scaling_factor_within_sector`) and every
 technology's capacity (`existing_capacity_2020 * scaling_factor_within_sector`
-in `fct_constraints_capacity_transfer.R`, `fct_constraints_existing_capacity.R`,
-`fct_comit_counterfactual_solver.R`). Because the *same* scalar scales the gas
+in `fct_constraints_capacity_transfer.R` and `fct_comit_counterfactual_solver.R`;
+`fct_constraints_existing_capacity.R` applies it too but that constraint is dormant,
+its header says it is not currently used). Because the *same* scalar scales the gas
 boiler and the electric equipment, every site inherits the sector's proportions
 by construction.
 

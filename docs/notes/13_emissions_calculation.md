@@ -56,8 +56,9 @@ Two things follow that are easy to miss:
 
 - **Emissions that aren't at a named site still exist in the model.** The
   non-point portion of each sector is bundled into artificial "sites", one
-  per cluster × sector, whose names end in **`_npsg`** ("non-point source
-  group") — created in
+  per cluster × sector (one per region × sector when `Use_IDBR` is `FALSE`; see
+  [note 02](02_site_data.md), "Grain and names of the dispersed sites"), whose
+  names end in **`_npsg`** ("non-point source group") — created in
   [R/fct_process_sites.R:1063](../../R/fct_process_sites.R#L1063) and
   [:1197](../../R/fct_process_sites.R#L1197). That name suffix matters later
   (Part 3).
@@ -116,7 +117,8 @@ else, at a power station or hydrogen plant):
 grid electricity `INDDISTELC` and the mains-hydrogen commodities
 `INDMAINSHYG` / `INDMAINSHYGG` / `INDMAINSHYGB`
 ([R/fct_emissions.R:180-183](../../R/fct_emissions.R#L180-L183)). Everything
-else is "direct" (emitted at the site).
+else is "direct" (emitted at the site). The full list of hardcoded items is in
+[note 14](14_emissions_source_split.md), section 6.
 
 ### The five switches
 
@@ -193,11 +195,17 @@ per sector, technology, and year. Rows are labelled by `Emissions_category`:
 
 | Category | What it is |
 |---|---|
-| Direct_and_Indirect | everything released, at-site + upstream |
+| Direct (total CO2e) | the headline at-site emissions, all gases already combined |
 | Direct (split by ghg type) | at-site emissions, split into CO₂ / CH₄ / N₂O using the **`ghg_splits`** sheet — note these splits are **per sector**, not per site or technology |
+| Direct_and_Indirect | everything released, at-site + upstream |
+| Electricity | upstream emissions of purchased grid electricity only |
+| Hydrogen | upstream emissions of purchased hydrogen only — hydrogen's intensity is recomputed from the *solved* blue/green/grey mix ([fct_create_emissions_tables.R:268](../../R/fct_create_emissions_tables.R#L268)) |
 | Captured | what CCS technologies captured |
-| Indirect | upstream emissions of grid electricity and hydrogen — hydrogen's intensity is recomputed from the *solved* blue/green/grey mix ([fct_create_emissions_tables.R:268](../../R/fct_create_emissions_tables.R#L268)) |
 | Negative | rows whose net emissions are below zero (BECCS) |
+
+These seven categories overlap by design, so never sum them raw. Row counts and
+which category to use for which question are in
+[note 12](12_output_data_schema.md), section 4.4.
 
 Each row also carries the site's Traded/NonTraded status (same `_npsg` rule).
 
@@ -217,14 +225,15 @@ sector pathways from the `Emissions` sheet.
 2. **Input emissions and modelled emissions are two different worlds.** The
    NAEI number sizes the site; the bottom-up factors generate all modelled
    emissions. Nothing forces the model's base-year emissions at a site to
-   equal its NAEI figure. This is exactly PRD open question Q2: if measured
+   equal its NAEI figure. This is exactly PRD open question Q2 (measured site energy versus the NAEI baseline; from the retired
+   `docs/specs/archive/2026-08-05-site-heterogeneity-prd.md`): if measured
    site energy (feature F1) changes a site's baseline, its NAEI-implied and
    energy-implied emissions will disagree, and the traded carbon cost
    currently follows the NAEI view of the site.
 3. **Same technology ⇒ same emission intensity everywhere.** Site-specific
    emission factors (an older, dirtier kiln at one site) cannot be
    represented — that would need site-indexed factors or per-site technology
-   variants (the archetype mechanism, PRD F6).
+   variants (the archetype mechanism, PRD F6, a feature proposed in that retired PRD).
 4. **Traded status is a naming convention** (`_npsg` suffix), not a data
    field. Worth formalising as a column before any feature that edits site
    identity.
