@@ -781,3 +781,225 @@ Items I could confirm still match their stated status are not listed. Items 1, 1
 - Whether the seven hand-built files under `docs/notes/data/` have a committed validator.
 - Whether the item 76 "29 mentions" of `connection_id` is right across all named files.
 - Item 78a's "72 of 375 processes ... 54 are `site_services`" matches (72 multi-family processes, 54 `site_services`), but the list of 17 others was not checked name by name.
+
+## What was done about it on this branch
+
+The unambiguous corrections were applied in the same pull request, one lane per group of
+documents, each re-verifying a finding before acting on it. The record below is each lane's
+own summary: what it applied, which findings it found to be wrong, and what it left because
+it needs a decision, a model run, a data change or a code change.
+
+### Live spec
+
+All edits are in `docs/specs/2026-08-28-carb3-site-energy-system-implementation.md` (shortened to `spec`). `make docs-build` regenerated `docs/specs/diagrams/*` with no change, and `make check` passed (417 passed, then 23 passed and 1 skipped).
+
+#### Applied
+
+- spec:3-4: status line now says §13 is written, §4's pseudocode and §9.1 are outstanding, and §6, §8, §11 and §12 are stubs; date set to 2026-12-05.
+- spec:85: a note under §1.4 that validation-test numbers 3, 7, 8, 9, 13, 14 and 15 are not used here (the COMIT-parity baseline specification defines them).
+- spec:124, 986, 997, 1210, 1221-1223: `boiler_gas`, `boiler_hydrogen`, `heat_pump_reject` and `heat_pump_air` replaced by the real ids `boiler_lt_gas`, `boiler_lt_hydrogen`, `heat_pump_lt_reject` and `heat_pump_lt_air`.
+- spec:216-220: the §3 supplier table now names all nine modelling-team entities (it was missing `unit_eligibility` and `unit_bill_of_materials`) and all seven per-premise intelligence entities ("and companions" replaced).
+- spec:222-237: a new "What the slice reads" note in the §3 preamble. It lists which entities `carb3` loads and which have no loader or no data, and the CSV columns the loader requires that no field table defines.
+- spec:557: §3.3 says that no duty-profile row sits on a product today (all 538 are on `intermediate` carriers), and that the slice takes product duties from §3.1.2 throughput.
+- spec:686: §3.4 `may_import` now says true on every purchasable primary fuel and false on `coke_oven_gas` and `blast_furnace_gas`.
+- spec:1006 and 1122-1128: a cement capture train has four hosts (the fourth is `kiln_dry_oil`, and all five cement trains carry four host rows), not three.
+- spec:1261 and 1268: §3.6 counts updated from 84, 35 and 29 to 85, 36 and 30, marked "as of 2026-12-05".
+- spec:1334: §3.8 says `reinforcement_cost` is not in `scenario_parameters.csv` (nothing reads it, since C11, connection capacity, is not built).
+- spec:1345: §3.8 says the slice does not read `ef_electricity`.
+- spec:1778: §3.13 says one row per distinct register pair (370), not one per register row (375).
+- spec:1924: §3.16 says the eligibility precondition is not enforced: 4 default rows lack an eligibility row, the validator treats them as advisory, and the slice does not read the entity.
+- spec:2001-2025: §4 gets a "What the slice builds" list for A1 to A9 (date bumped).
+- spec:2194-2203: §5.2 says the export bound sums `export_capacity` across connections, and that $h_{c \to c',t}$ is not declared, so C8 (carrier balance) has no cascade term.
+- spec:2326: §5.3.1 says no `vintage_evidence_tier` is written and an abatement unit ages on its own `commissioned_year`.
+- spec:2371-2380: §5.4 gets a slice note. It lists the terms built and not built ($Z^{\text{infra}}$, $Z^{\text{net}}$, $Z^{\text{strand}}$), when capex and fixed opex are charged, that imports carry no $\tau$, and the `--co2-tariff` switch.
+- spec:2453 and 2476: the C3 (capacity transfer) and C4 (incumbent ageing) slice notes say the earliest-host or minimum-over-hosts rule is not built.
+- spec:2572: C10 (grade cascade) gets a slice note: the filter branches on the family and reads no $\omega_f$.
+- spec:2714: §5.5's slice note says V21 (the price wedge) is checked by the data validator and not by the `carb3` load, and the tie-break is not built.
+- spec:2769: §5.7 check 4 says that in the command-line run a violation marks the premise not solved and the run exits with status 1.
+- spec:2833: §7 gets a slice note: rules 7.2, 7.5, 7.6, 7.7 and 7.8 are not built, and `ef_electricity` and `premise_measured_emissions` are unread (date bumped).
+- spec:2926: §9.1 records that `carb3` already logs per-premise variable and constraint counts and solve time, and holds them to a tested band (date bumped).
+- spec:2958: §9.3 gets a slice note: no lexicographic tie-break, only pinned solver settings.
+- spec:3013: §10.2 mentions the `--duty-scale-index` override.
+- spec:3047: V21's row says it runs in the data validator, not in the `carb3` load.
+- spec:3093: V22 (emissions attribution) leg (d) has 30 electricity `aux_input` rows, not 29.
+- spec:3167: §10.5 row 2 says the slice has no relaxation ladder and diagnoses and blocks instead.
+- spec:3217: §13 says the dairy's electricity export is not declared in the slice (no 2021 `export_price`), so it is zero because it does not exist (date bumped).
+
+#### Skipped as wrong or out of scope
+
+- Reordering §1.6's D-rows (D13, D15, D16, D14): this is cosmetic, and the brief rules out style rewrites.
+- Adding the extra CSV columns as rows in §3's field tables: that changes what the spec requires. The columns are recorded in the new slice note instead, and the owner decides whether they join the field tables (below).
+- Moving `process_load_shape` to the modelling-team row (which would make the counts ten and six): this is a classification decision. The names are now listed and the counts are unchanged.
+- §8 evidence tiers and the `site_report.html` report: §8 is a declared stub and points to `carb3/README.md`, so there is no drift.
+- `_check_axis_rate` (§5.7) and the `C14_unhosted` row against the per-premise screen: both are implied by or consistent with the spec, so there is no false statement to correct.
+- Code-comment findings (`load.py` cluster_id paragraph, `sets.py` "430 rows", `build.py` "84 rows", bare §-citations in `build.py`/`survival.py`) and the validator's V33 gloss: these files are outside this lane's allowlist.
+- Consolidation candidates (duplicated tie-break text, repeated C11 status, README "Against the live spec", note 21 §6.4): these involve merging or moving text, which is the owner's call.
+
+#### Left for the owner
+
+- `carrier.biogenic_fraction`: §3.4 says a blank reads as 0, but `build.py` raises on a blank, and `waste_derived_fuel` is blank and burnt by three kilns. Decide whether the field becomes required or the code reads a blank as 0.
+- `ef_organic_waste`: §3.8 implies one `ef_` series per burnt carrier, but `organic_waste` has none and two units draw it as `aux_input`, so `carb3` would raise. Decide whether to add the series or say which carriers carry one.
+- `process_id` is blank on 7 chemistry units (`ammonia_smr_gas`, `ccs_amine_ammonia`, `dri_midrex_gas`, `ccs_amine_dri`, three `glass_furnace_*`), although §3.5 requires it when `spine` is chemistry. Decide whether to fill the data and make the validator leg blocking.
+- `unit_abatement_host.provenance` is typed as an enum in §3.5.3, but all 37 rows hold free-text citations. Decide whether to retype it as `string` or split it into an enum plus `provenance_ref`.
+- `unit_bill_of_materials`: `capex_share` is blank on 22 of 24 rows, `component_lifetime` and `replacements_in_life` are blank on 6, and the validator uses a 1e-3 tolerance the spec does not state. Decide whether the fields are "required once costed" or the data gets filled.
+- `heat_pump_spc_air.grade_in_max` is 0, which resolves to no carrier. Decide whether to blank it or have the spec say that 0 means ambient.
+- `solar_thermal_flat` has a blank `area_per_capacity` and would escape C12 (siting cap) once costed. This needs a data fill.
+- Should the extra CSV columns (now listed in the §3 slice note) be added to the §3 field tables, and should `README_spec_tables.md`'s copy be retired?
+- §10.4 maps "A7 ladder rungs C10/C11/C12" to V23, but V23 is A4's carrier-mix test. Decide what guards the A7 (relaxation ladder) rungs.
+- `infrastructure_scenario` and biomethane (raised in the brief): there is no finding in my two files, so I made no edit.
+- Code-side follow-ups: the C10 (grade cascade) filter could read $\omega_f$ instead of branching on the family; imports could add $\tau$ when an import tariff exists; the `build.py` "84 rows" comment should be updated or the count dropped.
+
+### Companion documents, worked examples, READMEs, code comments
+
+S = docs/specs/2026-08-28-carb3-site-energy-system
+
+#### Applied
+
+- S-overview.md:3-4, 7-24, 76: status and date lines refreshed (same two lines in architecture, delivery, data-migration); "five documents" now also lists the two worked examples (two table rows added in the overview, a parenthesis in the other three); the "Nothing here is built yet" banner now says only a first slice (`carb3/`) is built; label table `D1`-`D15` corrected to `D1`-`D16`.
+- S-architecture.md (after the "Where ~95 comes from" block, and after the Tier A diagram): two status sentences. `unit.csv` has 148 units (95 service spine, 53 chemistry spine); Tier A and `archetype_coefficient` are not built.
+- S-delivery.md: Makefile row (now lists `check`, `carb3-run` and so on); new paragraph after the Create table naming the work delivered since the plan (`carb3/`, notes 17-25, diagrams, build scripts, two plans); status block header notes the 2026-12-05 refresh of validator counts; T1 evidence row and bullet (35 blocking checks + 7 advisory, 345 references defined, 276 cited; the 137 share-sum groups were not recounted); T16 "Still rests on T17 and T18 data that does not exist" marked as true only at the time; NOT in scope row no longer says "has not been built"; Verification step 1 notes that `make data-check` also runs `check_eligibility.py` and `build_reference_mvp.py --check`.
+- S-data-migration.md: an italic "Status (2026-12-05)" line under every one of the 23 items (A1-E1), each verified against the CSVs (lineage dispositions 311/64/13/9, 12 hybrids, 124 of 134 options with `displaces_carrier_ids`, 24 BOM rows with 22 blank `capex_share`, 5 PV units with `area_per_capacity`, `export_price` electricity only, D3 contradicting the live spec's `infrastructure_scenario` enum, D4 open, E1 done at 35 checks). Item labels not renamed, file not moved.
+- S-worked-example-cement.md: the `capture_by_host` sentence (three non-zero rows plus two zero rows on `kiln_dry_coal`, verified by a fresh run); "eleven" parquet tables corrected to twelve with `duty` added (§9 intro and §12 table; verified in `ledger.py` `LEDGER_TABLES` and `write_parquet`); bare-reference note now says which `§` references are the document's own (§13.3, §8.5.1, §1.11 and so on); the two `(§3.3)` admission-screen citations now read "this document's §3.3; the rule is the specification's §5.7, check 1"; the six `site_services` units are named (checked against `unit_eligibility.csv`); one paragraph in §9 saying the figures are for the empty duty scale index.
+- S-worked-example-food-drink.md: bare-reference note (same as cement); band-set block quote now says §3.4's canonical set exists in `carrier.csv` and the example uses the lowest four heat bands; §13.3 "Five of the seven" corrected to "Six of the eight", "One remains, and one is new" reworded, row 7 put in the past tense; `engineering` confidence statement now notes the two `oil` rows at low (verified); V33 gloss changed to the spec's ("plant is named one unit at a time"); the source note cites `comit_technology_lineage.csv` for dispositions; §12 "The published fixture" marked planned, not built.
+- carb3/README.md: module table (load.py citation, build.py gains C13 and C14); "Against the live spec" rewritten: the two stale "not yet in the code" bullets replaced by what the code does (C10 per grade family, V34 asserted at load for the drying legs e to g only); a sentence pointing to the other two places the slice gap is recorded; the six `§3.2` admission-screen citations replaced by "spec §5.7, check 1".
+- carb3/data/premises/README.md: the paragraph saying `cluster_id` is not a §3.1 field now says §3.1 defines it (it does, spec line 235).
+- docs/notes/data/README_spec_tables.md: "Fourteen" to fifteen tables (three places); `scenario_parameters.csv` 155 to 162 rows; Status/date line reworded; Extra-columns table fixed (`fuel_carrier_id` row removed since §3.5 defines it; the `provenance` statement corrected; missing extras added); grade families "two" to three; REF duty counts and cooling-unit list updated to current data (72 rows: 68/3/1); unit `provenance` counts (31 bref, 93 comit_reuse, 24 proxy); fallback/high duty counts (248, 4 high); CHP evidence-tier statement (10 of 17 `sector_statistic`); export-price gap sentence.
+- Code, comment and docstring edits only (AST with docstrings stripped compared before and after for build.py, load.py, sets.py, survival.py: identical; `py_compile` clean): bare `§6.4`, `§2.2`, `§4.2`, `§4.3` now say "note 21 §x" (build.py, survival.py, load.py); the two `§12` references now name the cement worked example (build.py); `430 rows, 11 carrier_id values` corrected to `538 rows, 15` (sets.py, two places; recounted from the CSV); the load.py `_resolve_cluster` docstring no longer says `cluster_id` is not a §3.1 field.
+
+#### Skipped as wrong or not verifiable
+
+- (none of the cement findings were skipped for want of a run: `carb3/.venv` appeared when `make check` ran, and I confirmed the five-row 2035 `capture_by_host` slice and the 13 files written by a fresh `mvp-cement` run.)
+- Cement "the admission screen drops it (§3.3)" finding: the reviewer read §3.3 as the specification's, but the document's own §3.3 is "The candidate unit set, the screen, and the lineage", so the original citation was probably this document's. I kept it and disambiguated rather than "correcting" it.
+- Food-drink §8.7 omissions (chiller_electric_hfo from 2030, `heat_pump_spc_air`, and so on) and the C13 trace through `heat_pump_lt_reject`: both need a run or a test read beyond what I could verify without solving.
+- Delivery T7 ("tie-break not in the slice's code"): reviewer's own status was "likely", grep only; unchanged.
+- Objective values in carb3/README.md: not rechecked (no solve possible).
+- reference_mvp/README.md: no drift reported; unchanged.
+
+#### Left for the owner
+
+- Collapse of the four copies of the "Five documents" table into the overview only (delete/replace in architecture, delivery, data-migration); and whether to move data-migration to the archive. I only made the sentences true.
+- Rename of data-migration item labels (A1-E1 collide with spec algorithm, constraint and design labels); register a prefix in CLAUDE.md.
+- Data-migration D3 (biomethane as an `infrastructure_scenario` carrier) contradicts the live §3.7 enum: drop the item or widen the enum.
+- Food-drink §3.3 IFD collapse table and the "84 rows to eight units" claims (lines 6-7, 793-868, 1976, 2053, 2143) do not match `comit_technology_lineage.csv` (only IFD01 `dropped`; 79 collapsed, 3 preserved, 2 unmapped over the 84 `*LTH` rows; 14 distinct units). It needs a rewrite from the CSV, plus note 18's M4 gate.
+- Food-drink §1.12 `activity_default_unit` rows differ from the CSV (chp_gas_ccgt 0.235 / boiler_lt_gas 0.70757 / boiler_lt_oil 0.05743, `boiler_spc_gas` for space heating, plus `generic_process_elec` and `chiller_electric` rows): align the document or list it as the example's own.
+- Food-drink "Each of the twenty units has exactly one primary_output" (V31 row): §1.11 lists 22 units and 19 have `primary_output` rows; the table needs the `boiler_lt_lpg` and `boiler_lt_coal` rows or a recount.
+- Cement §13.3 "fourteen points, four open" against the live spec §13 "one point is open": the spec side (another lane) needs the decision of which record is authoritative.
+- The `§3.2` admission-screen citations in about 30 code docstrings and printed strings (`__main__.py` prints "§3.2 admission screen"): a printed string is executable, so I left them; the spec's own check table (§5.7) also says "§3.2 rule", so the spec and code should be aligned together.
+- carb3/README.md "State of the three premises" duplicates the worked examples and note 21; premises/README.md "Findings" duplicates note 20; reference_mvp/README.md row counts duplicate `--check`. All consolidation, not done.
+- `docs/specs/diagrams/README.md` still names `premise_process_vintage` (generated file, outside the allowlist).
+- The spec tables in README_spec_tables.md "grade band sets" and "Extra columns" duplicate spec §3.4/§3 field tables: the recommended action is to add the columns to the spec and delete the README table.
+
+### Plans: notes 17 to 19, 21 to 25, docs/superpowers
+
+#### Applied
+- docs/notes/17: status banner; opening paragraph (slice built, full MVP not); pandera/pydantic declared but unused; parity/V1b/R comparison run marked not started; T16 and T10 worked examples now exist; heat pump refusal for drying is by carrier family (note 25) and `heat@band` is notation; waste heat phase 1 built, phase 2 open; C13 and C14 pointer; pointer to note 18 decisions.
+- docs/notes/18: status banner and opening paragraph; MF-65 row (manifest now exists, pandera unused); D1-D15 now D1-D16; new section "Build status of the feature rows" (built rows, not started rows, MF-22 as CSV not parquet, M4 callout counts not re-checked, M0 coupling-off check unrecorded).
+- docs/notes/19: status banner; `unit_carrier_coefficient` renamed `unit_input_output` (two places); gradeable carriers row now nine (4 heat, 4 drying, 1 cooling) and 72 `h` variables.
+- docs/notes/21: status banner; Z^exp (five of eight objective terms); 59 reject rows annotated 62 (note 23); C13/C14 added as a since-written note (nine of fourteen); section 3.1 row counts annotated with current values (counted by script); 26/41 units annotated; stale `file:line` flagged; section 4.4 marked superseded by note 24; layout tree and "nothing installed" updated; section 6.4 closed by spec 5.1; section 8 pandas note; section 9 items 4, 7, 9 (C6 and C7 are both Could) and "Surfaced by".
+- docs/notes/22: status banner; first-paragraph "a plan, not the work" qualified; "three OTH rows remain", "rows 4, 5 and 10 remain", Task 5 row 5 and V34 (a) advisory statements reconciled with the second round; Task 2 `cooling` row now removed; Task 4 cooling tower added in second round; duty profile 427 to 538 with family counts; snapshot totals and stale line numbers flagged.
+- docs/notes/23: status banner (partly built); Task 5 marked 3 of 6 recovery units built; section 10.4 objectives marked as dated snapshots.
+- docs/notes/24: status banner (built 2026-10-07, re-solved 2026-10-12); sections 1 and 6 marked before/estimate; `build.py:1862` citations (two) replaced by a non-line reference; all citations flagged as at 369d051.
+- docs/notes/25: status banner (built 2026-12-05, #106); 97 not 88 deleted rows and 22 not 11 removals recorded in an "As built" paragraph and inline; citations flagged as at dc3855e.
+- docs/superpowers/plans: headless-integration banner (not built, superseded, Task 0 defect still open, note 07 number taken); site-level-pathways-note banner (built); temporal-coverage banner (T20-T22 built, T23 partial, T24 not started); sankey plan (ledger tables now eight, 22.76 kt now 511 kt).
+- docs/superpowers/specs/2026-08-04-site-level-pathways-design.md: built banner pointing at the plan.
+- Consolidation: banners added to every plan/snapshot in the allowlist; pointer sentences added (17 to 18, 21 to 23/24, 25 to note 20 item 79, 19 status).
+
+#### Skipped as wrong
+- drift-plans finding that MF-37/MF-38 are "carrier balance and duty satisfaction": MF-37 is the S9 comparison row; I cited only MF-38 (C1, C2, C3, C5), which does match `build.py`.
+- The contradiction on C6 and C7 was in note 21 section 9 item 9 (not at :181); fixed there (both are Could per MF-51).
+- Note 19 findings on hydrogen at 2035 and C11 slack (likely, not recomputed): left.
+
+#### Left for the owner
+- `docs/notes/README.md` rows 34 (eleven tasks, four of eight terms, seven of twelve constraints), 35 ("A plan; no data changed"), 38 ("Not yet implemented") and 70 (headless plan) need updating: outside my allowlist.
+- Code: drop unused `pandera` and `pydantic` from `carb3/pyproject.toml`, or use them; fix `R/comit_solver.R:381` old workbook name (or retire the headless plan).
+- Structural decisions: move notes 21 to 25 under one plans folder, merge or delete the site-level pathways plan/design, collapse note 22 section 8's three status layers, cut note 21 section 4.4's stale table, generate or trim note 19.
+- Recount the food and drink counts quoted in note 18 (M4 callout) and note 19 against the re-solved example.
+- Whether the R coupling-off comparison run (V1b) is still wanted, or the build stands on its own checks.
+- Note 24 section 9: whether the "other twelve trains" still have no coefficients (not checked).
+
+### Notes 01 to 16 and activity notes
+
+#### Applied
+- docs/notes/02_site_data.md:16: NAEI row count ~955 to 956 (recounted from the workbook); example table gains the missing `industry` column (value 1 for PlantID 992).
+- docs/notes/02_site_data.md "One vs two dispersed sites": added one statement of the grain and names of the dispersed sites (sector x cluster `{cluster}_{sector}_npsg` when `Use_IDBR` is TRUE; region x sector `{region}_{sector}_npsg` when FALSE), checked against `R/fct_process_sites.R:56-66, 1063, 1197`.
+- docs/notes/04_site_energy_estimation.md: sources line (cites `fct_sites.R` and `fct_process_sites.R`, says the three-bucket split is a post-hoc reading); `commodities` header row 2 to 7 (two places); row 6 label-row note for `technology_input_output`; per-flag point-source calculation and the all-zero `non_traded_point_share` caveat; `_npsg` grain now points at note 02.
+- docs/notes/05_paper_walkthrough.md:47,67: Paper technologies with capacity > 0, 31 to 32 (recounted in the workbook).
+- docs/notes/06_inputting_measured_site_energy.md: `get_site_demand` to `site_demand`; `fct_constraints_existing_capacity.R` flagged as dormant.
+- docs/notes/07_high_level_testing_strategy.md: status banner (proposal, not built).
+- docs/notes/08_python_redesign_approach.md: status banner (stack adopted by `carb3/`, R port not started); "Twenty-plus" to "Seventeen" `fct_constraints_*.R` files (counted); `pip install` replaced by `uv run --with ...`.
+- docs/notes/11_sector_coverage_and_carb3_mapping.md: PRD path repointed to `docs/specs/archive/` and marked retired (F1, F2.3, F6 given meanings); `get_site_demand` to `site_demand`; Factory 61 activities with "55 in the supplied process list" and link to note 15; pointer to note 03 for the fold table.
+- docs/notes/03_clusters_and_sectors.md: pointer to note 11 for the same fold table.
+- docs/notes/12_output_data_schema.md: status banner (partly built); section 8 labelled proposal; run artefact is the unzipped folder, not the zip.
+- docs/notes/13_emissions_calculation.md: `Emissions_category` table replaced with the seven real categories and pointer to note 12 section 4.4; PRD references given the archive path and marked retired; `_npsg` grain points at note 02; pointer to note 14 section 6 for the hardcoded list.
+- docs/notes/15_carb3_process_comparison.md: "Since this note was written" paragraph pointing at `activity_process_register.csv`, `carb3_comit_process_crosswalk.csv` and `comit_technology_lineage.csv` (row counts checked).
+- docs/notes/16_input_data_readiness.md: status banner (historical snapshot of 2026-09-02, superseded by notes 20 and 22) with current counts (375 register rows, 302 + 73; 489 energy-share rows; 538 duty-profile rows; 148 units; 3,676 eligibility rows; 564 default-unit rows), and what "v1" and "v2" mean. Body left as the dated record.
+- docs/notes/activities/README.md: "Written so far: 2 of the 55 activities" line.
+- docs/notes/activities/creamery.md: `heat_150_400` to `drying_150_400` at both places, noting drying carriers (note 25).
+- docs/notes/activities/food_processing_centre.md: hot water / steam split 46.2 / 53.8 to 57.4 / 42.6 percent (data: 0.57446 / 0.42554); dryer carriers renamed to `drying_*`; 8a PJ figures and 8b CHP heat figure marked as from before note 25 / PR #104 and not recomputed; `premise_process_unit.csv` given its full path.
+
+#### Skipped as wrong
+- note 02, `pipe_dist_category` snippet: the reviewer found no drift.
+- note 03, note 09, note 10, note 14, note 01: no drift reported or found.
+- note 12 sheet inventory listing `Log`: not drift (the run workbook has it; only the template lacks it).
+- note 04 "Paper is 31 technologies" (reviewer's wording): note 04 does not state 31; only note 05 does. Fixed in 05 only.
+
+#### Left for the owner
+- Consolidation, deletion or merge decisions: replace note 11's fold table with a link to 03 (only pointers added); fold 05 into 04; merge 07 and 08; fold 03 into 02; drop the category-table duplicate between 12 and 13 entirely (13's copy now matches 12).
+- docs/superpowers/plans/2026-08-04-site-level-pathways-note.md and docs/superpowers/specs/2026-08-04-site-level-pathways-design.md "executed, see note 10" banners: outside this lane's allowlist.
+- docs/notes/README.md rows for notes 10's plan, 16 ("376 processes", "three gaps") and the missing `docs/notes/data/README*.md` and `docs/notes/examples/` rows: README is off-limits.
+- Re-quote the food_processing_centre.md section 8a PJ figures and the 8b CHP heat figure from a fresh `mvp-dairy` solve (needs a model run).
+- Note 16 "17 register processes still have no energy-profile row" and "26 entities" in the live spec's section 3: not rechecked (needs `make data-check` and a spec read).
+- Note 15 section 7 point 2 ("Do not expect an equipment-level join") left as written; the new paragraph says it is about the supplied list as received.
+
+### Note 20
+
+File changed: docs/notes/20_reference_data_open_questions.md (only)
+
+#### Applied
+- Header (lines 10-19): settled list brought into line; added item 57 (closed 2026-10-07), and items 8, 50 and 60 (settled by data and spec as of the 2026-12-05 review). Now: 79 items, 34 settled, 3 partly settled (27, 78, 79), 42 open. Item 60 removed from "partly settled".
+- Item 1 (:45): register 376 to 375 rows.
+- Item 1c table: "104 of 359 covered, 376 rows" to "102 of 353 (counted from activity_process_energy_share.csv), 375 rows"; "~104 rows" to "~102" twice.
+- Item 2: "371 rows" gets "(370 today)".
+- Item 8: added settled paragraph (electric_service; 0 OTH rows on electricity, 64 on electric_service, 4 on motive_power).
+- Item 12: added a "partly moved" note (see Left for the owner); status unchanged.
+- Item 22: "Seven today", ammonia is now in carrier.csv.
+- Item 24: added that 34 of 48 SPC rows now sit at band 1 (item 73), 14 at band 2.
+- Item 27: added the 2026-12-05 count, 18 of 27 HTH rows at rank 6 (13 was the 2026-09-25 count).
+- Item 32: added 148 units today with class split.
+- Item 40: added "ten today" (recount gives 10 URLs, 3 titles).
+- Item 46: tagged "The counts (2026-09-16)".
+- Item 49: restated to 40 units, 25 without io rows, 50 of 3,676 rows; dropped the 387/2612/129 figures; pointer to CLAUDE.md for live counts.
+- Item 50: added settled note (spec section 5.1 now per-period span, vector 4,5,5,5,5,5,5).
+- Item 51: tagged "(2026-09-20)" on the 427 rows.
+- Item 56: tagged "(2026-09-20)" on 25 checks and 180 tests.
+- Item 60: added settled paragraph (data side done, validator UNIT_FAMILIES at validate_carb3_data.py:450).
+- Item 64: added restatement after item 79 (output now drying_100_150; input and grade_out unchanged; no other input rows).
+- Item 66: added one line that drying is now its own grade family (item 79).
+- Item 74: "All 65 reject rows" tagged as the 2026-10-02 count; 62 today (34 heat_lt60, 28 source-class).
+
+#### Skipped as wrong
+- Item 64 "extra electricity fuel_input of -0.33333": no such row. dryer_steam has exactly two io rows (primary_output drying_100_150, aux_input heat_150_400 -1.11111).
+- Item 40 "11 distinct URLs": recount gives 10 (the 11th was the blank-URL group). Used 10.
+- Item 12 "probably fixed, mark settled": the field row at spec :1023 is in section 3.5.1 (unit_eligibility), not the section 3.5 unit table, and section 3.5's prose (:964) still lists it as a per-fuel unit attribute. So not settled.
+
+#### Skipped, no edit needed (dated history or already dated)
+- Item 25 (grade_out 4 on 21 units): item text is a dated decision, counts of CHPs and boilers still true.
+- Item 76 (29 mentions of connection_id): already carries "Measured 2026-10-16"; not recounted.
+- Item 47: no drift. Items 36 ("33 processes") left as dated history.
+
+#### Left for the owner
+- Item 12: decide whether earliest_year belongs on the unit or only on unit_eligibility, then reword the section 3.5 prose on D13 (spec edit, outside this lane).
+- Item 57 is settled in the text but was missing from the header list; added by me. Confirm you agree item 54 and item 55 stay open.
+- README.md row says "Sixty-eight items" (docs/notes/README.md:33): not in my allowlist; should read seventy-nine.
+- Consolidation candidates (split note 20 into open and settled logs, replace the header with a status table, trim items 60-66 and 79 to pointers to notes 22 and 25): owner decisions, not done.
+- CLAUDE.md "1344 of the 3676" vs the reviewer's 1294: not my lane.
+
+#### make check
+`make check` passed (417 carb3 tests, 23 ukis tests).
+
+### Indexes (done in the primary session)
+
+- `docs/notes/README.md`: rows for notes 16, 20, 21, 22 and 25 and for three plans brought up to date; rows added for `data/`, `examples/` and this report; 26 entities; the User guide named.
+- `docs/specs/archive/README.md`: the live spec's diagrams exist; two worked examples sit beside the five documents.
+- `docs/temp` (a stray one-byte file) removed.
+- `CLAUDE.md` was not edited. Its findings above stand: the table that says nothing is built, the hook table missing `make carb3` and `make ukis`, two generated outputs missing from the generated-files table, the stale "seven files with no validator" caveat, and the 1344 eligibility rows that a recount puts at 1294.
