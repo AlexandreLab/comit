@@ -1,19 +1,24 @@
 # What the MVP does — compared with COMIT, and what parity means
 
-The CaRB3 site energy system is specified but not built. This note says, for someone deciding
+> **Status (2026-12-05):** Partly built: the pre-M2 demonstration slice runs in `carb3/` on three premises (see [note 21](21_mvp_slice_implementation_plan.md)); the full MVP, and the parity comparison against the R run, are not started. This note is the reasoning the build rests on, written before the slice.
+
+The CaRB3 site energy system is specified, and only the pre-M2 demonstration slice is built
+([note 21](21_mvp_slice_implementation_plan.md)); the full MVP is not. This note says, for someone deciding
 whether the first build is the right cut, **what a minimum viable product (MVP) of it does that
 COMIT does not, what it deliberately does not do yet, and what "parity" with COMIT means as a
 test rather than a slogan.** It walks two premises through both models so the difference is
 concrete. The feature list and the build milestones are in
 [18_mvp_feature_prioritisation.md](18_mvp_feature_prioritisation.md); this note is the why,
-that one is the what and when.
+that one is the what and when. The decisions of 2026-09-08 are stated in full in note 18's "Decisions this note rests on"; the paragraph below repeats them for the reader of this note alone.
 
 Two decisions taken on 2026-09-08 frame everything below. **The build is in Python, for
 everything**; nothing in `R/` is wrapped or kept, and the Python stack is the one
 [08_python_redesign_approach.md](08_python_redesign_approach.md) recommends: linopy over
 HiGHS, xarray for dimensioned data, pandera for table schemas, parquet as the native format.
-**The R model is run once more, with its coupling switched off, to produce a comparison point.
-It is not ground truth.** Its tables are frozen and compared against; the model itself is not
+(As built, `carb3/pyproject.toml` declares `pandera` and `pydantic`, but nothing in `carb3/src/` imports
+either: the table schemas are hand-written in `carb3/src/carb3/load.py`.)
+**The R model is to be run once more, with its coupling switched off, to produce a comparison point
+(not yet done: there are no frozen R tables and no manifest). It is not ground truth.** Its tables are frozen and compared against; the model itself is not
 kept on the path.
 
 Companion documents: the
@@ -98,6 +103,8 @@ document that says what those tables mean. That is a specification change and is
 
 ### The comparison point: one R run with coupling off
 
+*Status (2026-12-05): not started. No frozen R-run tables, no manifest and no V1b (the live model reproduces the baseline) test exist; the slice in `carb3/` stands on its own checks (hand-computed arithmetic and `build.check_constraint_rows`, [note 21](21_mvp_slice_implementation_plan.md) section 5.3). Whether the uncoupled R problem is bounded and sensible is likewise unchecked.*
+
 Run COMIT once on the reference workbook with the cluster, national-cap and headroom
 constraint functions switched off through its `constraints_to_include` sheet, so that each
 site is solved on its own. Freeze what it produces: the objective, the per-technology capacity
@@ -169,8 +176,9 @@ totals only. Coupling changes the answer by design, so it is never a parity targ
 ## Worked example A — a food and drink site (the mechanism case)
 
 **All figures in this example are illustrative** and chosen only to make the mechanics
-visible. The real, recomputed example is delivery task T16 and belongs in §13 of the
-implementation specification once T17's duty families and grades exist.
+visible. The real, recomputed example is delivery task T16 (the food and drink worked example) and now exists in §13 of the
+implementation specification, re-solved on the data (see the
+[food and drink worked example](../specs/2026-08-28-carb3-site-energy-system-worked-example-food-drink.md)).
 
 ### The site
 
@@ -226,8 +234,10 @@ infrastructure availability (C9), the grade cascade (C10) and the roof cap (C12)
 balance lets happen, and COMIT could not:
 
 - **The heat pump may serve hot water and is refused for drying.** Its output grade is
-  `heat@60-150C`, so C10 removes it from the drying duty's candidate set at load, not by a
-  mapping table but because 150 °C output cannot reach a 200 °C duty.
+  `heat@60-150C` (notation for a heat band; the data's carriers are `heat_lt60`, `heat_60_100`,
+  `heat_100_150` and `heat_150_400`). As built (note 25), a drying duty sits on a `drying_*`
+  carrier that only dryers make, so a heat pump, which makes a heat carrier, is refused for
+  drying by carrier family, not by a mapping table and not by the grade comparison.
 - **A CHP produces two carriers at once.** Its `unit_input_output` rows consume gas and produce
   heat and electricity; the electricity offsets imports, and any surplus is exported at a
   price strictly below the import price (V21), so the model cannot arbitrage it.
@@ -260,7 +270,8 @@ reported number rather than a constraint.
 ## Worked example B — a cement works (the parity case)
 
 This is the example the frozen archived worked example already walks, and delivery task T10
-rewrites it for the live specification. It exercises everything the model **must not get
+has rewritten it for the live specification, re-solved on `mvp-cement` (see the
+[cement worked example](../specs/2026-08-28-carb3-site-energy-system-worked-example-cement.md)). It exercises everything the model **must not get
 wrong** rather than the new mechanism, which is why it is the parity site.
 
 - **The duty is a mass**, 0.85 Mt of clinker in the archived example, not an energy quantity
@@ -297,7 +308,9 @@ Each item names its category in [note 18](18_mvp_feature_prioritisation.md).
   ψ, β, χ and ε (PD1, PD2, S0). Hybrid units on default-tier coefficients are *Should*; the
   full Tier A build is *Could*, gated on the G4 wall-clock budget.
 - **Waste heat recovery.** Needs the reject-heat coefficients (data-migration B5) before the
-  cascade has anything to cascade. *Should*, first after MVP exit.
+  cascade has anything to cascade. *Should*, first after MVP exit. Phase 1 is built (three
+  recovery units, [note 23](23_reject_heat_recovery_plan.md) section 10); phase 2 (the 34
+  process-exhaust rows) is open.
 - **Connection reinforcement.** C11's peak rebuild (§5.6, unwritten) and the reinforcement
   variable. *Should*.
 - **Plant ageing in full.** The stranding charge and early-retirement variable (D11, C4); the
@@ -306,6 +319,10 @@ Each item names its category in [note 18](18_mvp_feature_prioritisation.md).
   *Should*.
 - **Declared forward process switch** (T24), unit stability and known changes (C6, C7).
   *Could*.
+
+Two constraints the slice added are in no sentence of this note: C13 (a cap is not routed
+through a consumer) and C14 (a capture train treats its hosts' flue gas); see
+[note 21](21_mvp_slice_implementation_plan.md) and [note 24](24_ccs_per_stream_capture_plan.md).
 
 ---
 

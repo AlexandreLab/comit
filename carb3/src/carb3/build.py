@@ -37,7 +37,7 @@ pump was held at zero. :func:`carb3.sets.released_supply` names those makers and
 only, never through total activity, so the same PJ cannot both meet a duty in C1 and feed
 another unit in C8 (§5.5).
 
-**d_{c,t} is not optional** (§2.2). 62 ``reject`` rows from 62 distinct units run into
+**d_{c,t} is not optional** (note 21 §2.2). 62 ``reject`` rows from 62 distinct units run into
 carriers that nothing need consume: 34 into ``heat_lt60``, which is grade 1, the bottom of the
 cascade, and 28 into the five reject source classes of §3.4, each drawn by at most one recovery
 unit and two by none (note 23). Without a disposal variable C8 forces every fuel-fired
@@ -185,7 +185,7 @@ class SolverSettings:
     """The pinned HiGHS settings from ``[tool.carb3]``.
 
     Cement worked example §12: HiGHS, version pinned in ``pyproject.toml``, presolve on,
-    single-threaded, so V10 (determinism) can hold across machines. §12's lexicographic
+    single-threaded, so V10 (determinism) can hold across machines. That example's §12 lexicographic
     tie-break over ``(unit_id, carrier_id, role)`` is deliberately out — note 21 §6.2 defers
     ``MF-45`` and ``MF-74`` to M2 and leaves degenerate optima visible.
     """
@@ -197,7 +197,7 @@ class SolverSettings:
 
 @dataclass(frozen=True)
 class PeriodAxis:
-    """The explicit period year vector and what is derived from it (§6.4).
+    """The explicit period year vector and what is derived from it (note 21 §6.4).
 
     The real periods are 2021, 2025, 2030, 2035, 2040, 2045, 2050 – a 4-year first gap and
     5-year gaps thereafter. Spec §5.1 reads them from a year vector rather than assuming a
@@ -239,7 +239,7 @@ class RowViolation:
 
 
 def period_axis(years: Sequence[int], discount_rate: float) -> PeriodAxis:
-    """Derive spans and delta_t from the explicit year vector, not from a uniform Δ (§6.4).
+    """Derive spans and delta_t from the explicit year vector, not from a uniform Δ (note 21 §6.4).
 
     Per §5.1: Δ_t = y_{t+1} − y_t for t < N, and Δ_N = Δ_{N−1}, the terminal period carrying
     the last observed gap forward as a stated convention. Every cost term in §5.4 is an
@@ -297,7 +297,7 @@ def build_model(
     reference: ReferenceTables,
     tariff_override: float | None = None,
 ) -> linopy.Model:
-    """Build the LP: the §2.2 variables, C1-C5, C8, C10 via eligibility, and the objective.
+    """Build the LP: the variables of note 21 §2.2, C1-C5, C8, C10 via eligibility, and the objective.
 
     The objective is min Z = sum_t delta_t (Z^capex + Z^opex + Z^fuel + Z^carbon), with capex
     annuitised over each unit's ``lifetime``. Z^exp is in, for the carriers the premise may
@@ -497,7 +497,7 @@ def build_model(
     if e is not None:
         # An equality, not a bound: early retirement (r_{u,t}) and the stranding charge are
         # out, so surviving capacity is pinned to the D11 survival parameter. Mechanism, not
-        # driver (§4.3) — C2 is an inequality, so nothing compels the incumbent to run.
+        # driver (note 21 §4.3) — C2 is an inequality, so nothing compels the incumbent to run.
         surviving_da = xr.DataArray(
             [[incumbent[unit_id][year] for year in periods] for unit_id in incumbent_units],
             coords=[pd.Index(incumbent_units, name="unit"), period_index],
@@ -687,7 +687,7 @@ def solve(model: linopy.Model, settings: SolverSettings = SolverSettings()) -> S
             presolve=settings.presolve,
             threads=settings.threads,
             # HiGHS' own log, suppressed so the run report below is the output. This is a
-            # logging choice, not one of the three settings §12 pins for determinism.
+            # logging choice, not one of the three settings the cement worked example's §12 pins for determinism.
             output_flag=False,
             progress=False,
         )
@@ -2016,8 +2016,8 @@ def _objective(
 
     Capex is annuitised over each unit's lifetime and charged on the **new** capacity standing
     in the period, which is exactly C3's build convolution: an incumbent's capex is sunk and
-    must not reappear (§4.2). ``scenario_parameters.csv`` carries no ``interest_rate`` row, so
-    §5.4's annuity rate *i* is taken as the ``discount_rate``, which is what §4.2's own
+    must not reappear (note 21 §4.2). ``scenario_parameters.csv`` carries no ``interest_rate`` row, so
+    §5.4's annuity rate *i* is taken as the ``discount_rate``, which is what note 21 §4.2's own
     arithmetic does at 3.5%.
     """
     rate = _scalar_parameter(reference, "discount_rate")

@@ -17,7 +17,7 @@ make carb3-run PREMISES="--duty-scale-index data/scenarios/duty_scale_index_exam
 uv run --directory carb3 python -m carb3 --help  # the flags, including --reference-root
 ```
 
-The run report prints what §5.2 and §5.3 ask for: the units the §3.2 admission screen
+The run report prints what §5.2 and §5.3 ask for: the units the admission screen (spec §5.7, check 1)
 dropped and why, the units dropped at each premise because an input can be neither imported
 nor made there (below), any unservable duty with its premise and period, any start-year shortfall
 in the incumbent plant (below), the solver status, the
@@ -93,7 +93,7 @@ rungs. Checked 2026-12-04:
 **The per-premise screen runs first.** `build.screen_premise` drops a unit when it consumes a
 carrier that can be neither imported (`carrier.may_import`) nor made by any *other* unit in
 this premise's model, and repeats until nothing changes, since a dropped producer can strand
-its consumers. It is per-premise because the §3.2 admission screen runs once for every
+its consumers. It is per-premise because the admission screen (spec §5.7, check 1) runs once for every
 premise and cannot know which other units are present: `chp_bfg_gas_turbine` reaches the
 dairy through the grade join in `unit_eligibility.csv`, burns `blast_furnace_gas`, and nothing
 at a dairy makes it. Such a unit was held at zero by C8 (carrier balance) anyway, so dropping
@@ -156,10 +156,10 @@ year; one that passes can still be infeasible for another reason.
 
 | Module | Owes |
 |---|---|
-| `load.py` | Reference + premise tables → typed records; the §3.2 admission screen |
+| `load.py` | Reference + premise tables → typed records; the admission screen (spec §5.7, check 1) |
 | `sets.py` | Minimal A2; the duty scale index; Q, U, U_q via the three-table join; C10 widening; unservable-duty diagnosis; the start-year adequacy check |
 | `survival.py` | D11 survival function and the capacity behind a cohort, computed before the LP |
-| `build.py` | The per-premise reachability screen; variables, C1–C5, C8, C10 via eligibility, C9 for CO₂ export only, the objective, the solve |
+| `build.py` | The per-premise reachability screen; variables, C1–C5, C8, C10 via eligibility, C13 (a cap is not routed through a consumer), C14 (a capture train treats its hosts' flue gas), C9 for CO₂ export only, the objective, the solve |
 | `ledger.py` | Cost by term, carrier mix, dispatch, build, disposal, unit flow → parquet |
 | `__main__.py` | The entry point. Not a sixth module: no model code, only the wiring and the report |
 | `report/` | The site report, parquet → `site_report.html`. Not model code: it reads only the ledger's parquet and imports nothing from the five modules |
@@ -236,8 +236,8 @@ spec §8 target contract.
 | `unit_flow.parquet` | one per unit per carrier per role per period | `unit_id`, `carrier_id`, `role`, `period`, `carrier_kind`, `flow` | Signed flow of each unit on each carrier in each role: a single `flow` column, drawn from the solved activity times the C8 coefficient set. A capture train's `emission_input` rows are its capture, −Γ, read from `capture_by_host` |
 | `capture_by_host.parquet` | one per capture train per host per carrier per period | `unit_id`, `host_unit_id`, `carrier_id`, `period`, `rate`, `treated_activity`, `captured` | C14 (a capture train treats its hosts' flue gas) split by host: the rate ν, the host activity the train treats (z^host) and the kt it captures. `captured` sums over hosts to the train's `emission_input` rows in `unit_flow`. Where a train's capacity binds, the split across hosts is an allocation the LP chose, not a measurement. Empty at a premise with no capture train |
 | `duty.parquet` | one per duty per period | `premise_id`, `process_id`, `carrier_id`, `period`, `quantity`, `scale_index`, `scale_tier` | D_{q,t}, the duty C1 (duty satisfaction) was built on. An input, not a solved value: `quantity` is the base-year duty times `scale_index`, and `scale_tier` is the rung of the duty scale index that supplied it (`none` where no row reaches the process) |
-| `run_report.parquet` | one row | `premise_id`, `status`, `objective`, `n_variables`, `n_constraints`, `wall_clock_seconds`, `n_units_admitted`, `n_units_dropped`, `n_units_dropped_at_premise` | The G1 (single-premise wall clock) measurement, solver status, final objective, problem size, and the §3.2 admission screen counts |
-| `screen_dropped.parquet` | one per dropped unit per failed leg | `unit_id`, `leg`, `detail` | §3.2 admission screen's work list: which units were refused and why. Written even if empty |
+| `run_report.parquet` | one row | `premise_id`, `status`, `objective`, `n_variables`, `n_constraints`, `wall_clock_seconds`, `n_units_admitted`, `n_units_dropped`, `n_units_dropped_at_premise` | The G1 (single-premise wall clock) measurement, solver status, final objective, problem size, and the admission screen counts (spec §5.7, check 1) |
+| `screen_dropped.parquet` | one per dropped unit per failed leg | `unit_id`, `leg`, `detail` | The admission screen's work list (spec §5.7, check 1): which units were refused and why. Written even if empty |
 | `eligibility_dropped.parquet` | one per refused unit per process | `premise_id`, `process_id`, `unit_id`, `reason`, `detail` | Units a process refused by `min_duty`, a 0.00 `max_share` or a recovery unit's `min_viable_scale`. Written even if empty |
 | `sub_minimum_recovery.parquet` | one per recovery unit per period built below its floor | `unit_id`, `period`, `new_capacity`, `min_viable_scale` | Recovery units the LP built with positive new capacity below `min_viable_scale` (spec §5.7, check 5). Reported, not constrained. Written even if empty |
 
@@ -245,23 +245,22 @@ spec §8 target contract.
 
 The slice implements a subset of spec §5, on purpose (note 21 §2). Out of scope: h_{c→c′,t},
 the cascade variable; r_{u,t}, early retirement; w_{k,t}, reinforcement; and C6, C7, C11 and
-C12. **Two recent spec changes are not yet in the code.** Both are safe for now only because
-the reference data has not caught up either.
+C12. C13 (a cap is not routed through a consumer) and C14 (a capture train treats its hosts'
+flue gas) are built.
 
-- **C10 (the grade cascade) is heat-only.** `sets.py` tests `grade_out >= grade_rank` and
-  treats `cooling` as ungraded. Since 2026-09-24 the spec grades cooling in three bands,
-  `cooling_lt0`, `cooling_0_15` and `cooling_gt15`. It runs C10 per family, on the service
-  rank ĝ = ω_f · g, with the comparison reversed for cooling and no unit serving across
-  families. C8's cascade sums carry the same family filter. `carrier.csv` still has one
-  ungraded `cooling` row and no `grade_family` column, so today's runs are unaffected. Once
-  note 22 Tasks 1 and 2 add the cooling bands, the code must read `grade_family`, compare on
-  ĝ and refuse cross-family eligibility. Without that, a grade-2 heat unit could pass the test
-  for a grade-2 cooling duty.
-- **V34 (duties are services at a grade) is not asserted at load.** The spec now rejects duty
-  rows on a primary or emission carrier. The eight OTH rows it caught have moved to
-  `electric_service`, which `generic_process_elec` produces, and the three-table join finds
-  that unit with no code change. None of the three premises draws an OTH duty, so nothing here
-  exercises it.
+The same slice-versus-spec gap is also recorded in the spec's "What the slice builds" notes and in note 21 §2 and §6. This section is the README's copy.
+
+- **C10 (the grade cascade) runs per grade family.** `sets.py` reads each carrier's
+  `grade_family` from `carrier.csv` (heat, cooling or drying), compares on the family's rank,
+  reverses the comparison for cooling and never serves across families, as spec §5.5 says.
+  `carrier.csv` carries the three cooling bands and the four drying bands.
+- **V34 (duties are services at a grade) is asserted at load only for drying.** `load.py`
+  refuses a reference root whose drying duties, dryer outputs or drying inputs are not on a
+  drying band (legs e to g). The leg that rejects duty rows on a primary or emission carrier is
+  not asserted in `carb3`; `validate_carb3_data.py` checks it. The eight OTH rows it caught
+  have moved to `electric_service`, which `generic_process_elec` produces, and the three-table
+  join finds that unit with no code change. None of the three premises draws an OTH duty, so
+  nothing here exercises it.
 
 The `duty_share` handling matches §3.3. A duty's quantity is the premise's `known_activity`
 for the process times the row's `duty_share`. A gradeable carrier with no `grade_rank` stops

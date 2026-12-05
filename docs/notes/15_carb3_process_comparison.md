@@ -15,6 +15,8 @@ Data:
 
 Regenerate the COMIT side with [`examples/build_comit_process_taxonomy.R`](examples/build_comit_process_taxonomy.R).
 
+**Since this note was written:** the process level has its own tables. [`data/activity_process_register.csv`](data/activity_process_register.csv) (375 rows, 55 activities) is now the working process taxonomy, built from the same supplied activities; [`data/carb3_comit_process_crosswalk.csv`](data/carb3_comit_process_crosswalk.csv) (375 rows) is a process-level crosswalk that supersedes the activity-level one above for any join below sector level; and [`data/comit_technology_lineage.csv`](data/comit_technology_lineage.csv) (397 rows) joins COMIT technologies to the unit library. The counts and the section 7 advice below are about the supplied list as received.
+
 ---
 
 ## 1. The headline

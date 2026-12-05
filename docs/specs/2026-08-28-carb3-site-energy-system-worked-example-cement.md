@@ -10,7 +10,10 @@ specification's §10.2, but its captured-CO₂ export breaks that configuration'
 (no export) as written, which §13.3 point 13 records as open.
 
 Section references without a document name are to the
-[implementation specification](2026-08-28-carb3-site-energy-system-implementation.md).
+[implementation specification](2026-08-28-carb3-site-energy-system-implementation.md),
+with one exception: the specification has no §13.3 and no numbered points, so `§13.3` and its
+"points", and the bare `§1.x`, `§8.x`, `§3.3` and `§13.x` that name a heading of this document
+(for example §1.11, §8.5.1), are this document's own.
 Feature labels `MF-nn` are from
 [notes/18](../notes/18_mvp_feature_prioritisation.md); task labels `Tnn` from the
 [delivery document](2026-08-28-carb3-site-energy-system-delivery.md).
@@ -103,7 +106,7 @@ table shows:
 2. **Coverage is complete.** All five main vectors are stated, two of them as explicit
    `not_consumed` zeros, plus `waste_derived_fuel` on the `other` vector, also an explicit
    zero. This works does not co-fire waste fuel: `waste_derived_fuel` has no `import_price` in
-   any period, so a kiln burning it would burn free and the admission screen drops it (§3.3).
+   any period, so a kiln burning it would burn free and the admission screen drops it (this document's §3.3; the rule is the specification's §5.7, check 1).
 3. **There is no history.** Every row is at the base year, so §3.1.1's substitution ladder
    resolves at its first rung and `V25` (history is never read) has nothing to remove here.
 
@@ -280,7 +283,7 @@ Two more admitted units are eligible here and get no variable: `pv_rooftop` (cap
 MW, `fixed_opex` 0.006, `lifetime` 30, α 0.11, γ 0.031536, `area_per_capacity` 6,500 m² per
 MW) and `pv_ground_mount`, because the slice gives a variable only to a unit that serves a duty
 or supplies a product with no duty row, and PV does neither. `battery_2h` (`lifetime` 15,
-α 0.95) is dropped by the admission screen for want of coefficients (§3.3).
+α 0.95) is dropped by the admission screen for want of coefficients (this document's §3.3; the rule is the specification's §5.7, check 1).
 
 **`unit_abatement_host` (§3.5.3).** `ccs_amine` has four host rows, one per dry kiln unit
 that could carry it:
@@ -537,7 +540,7 @@ model running the kiln on waste fuel at no cost.
 **Of the 17 admitted, six enter the problem**: `kiln_dry_coal`, `kiln_dry_gas` and `ccs_amine`
 as supply units of `clinker` and `co2_captured`, `grinder_mixer_elec` and
 `grinder_mixer_clinker_sub_elec` on the cement duty, and `motor_elec` on the four motive-power
-duties. The other eleven have nothing to serve: the six `site_services` units have no duty,
+duties. The other eleven have nothing to serve: the six `site_services` units (`chiller_electric`, `chiller_electric_hfo`, `chiller_electric_lt0`, `generic_process_elec`, `heat_pump_lt_air` and `heat_pump_lt_reject`) have no duty,
 `furnace_ht_elec`'s output is heat, not a product, so it cannot supply the kiln's clinker, the
 two mobile-plant units belong to a process this premise does not run, and the two PV units
 serve no duty.
@@ -981,8 +984,9 @@ z(ccs_amine) = 511.186910 / 1000                                    = 0.511187 M
 capacity     = 0.511187 / (gamma 1 x alpha 0.913)                    = 0.559898 Mt/yr
 ```
 
-The run's `capture_by_host` table carries exactly these three rows at rate 0.9 and treated
-activity 0.7472, and nothing on `kiln_dry_coal`. Capture is pro rata by construction: the three
+The run's `capture_by_host` table carries exactly these three non-zero rows at rate 0.9 and
+treated activity 0.7472, and two rows on `kiln_dry_coal` with treated activity and `captured` both 0
+(five rows at 2035). Capture is pro rata by construction: the three
 captured streams stand in the host's own proportions, which is V37's leg (d).
 
 **The train's own inputs and stack.** Per Mt of CO₂ captured it burns 1.9 PJ of gas and draws
@@ -1150,13 +1154,15 @@ reinforcement nobody has costed.
 
 ## 9. `A8`: the output rows and their evidence tiers
 
-**What the slice writes.** With `--out-dir`, eleven parquet tables under `<dir>/mvp-cement/`:
-`dispatch`, `build`, `carrier_mix`, `cost_by_term`, `unit_flow`, `disposal` and
-`capture_by_host` from the ledger, and `run_report`, `screen_dropped`, `eligibility_dropped`
+**What the slice writes.** With `--out-dir`, twelve parquet tables under `<dir>/mvp-cement/`:
+`dispatch`, `build`, `carrier_mix`, `cost_by_term`, `unit_flow`, `disposal`,
+`capture_by_host` and `duty` from the ledger, and `run_report`, `screen_dropped`, `eligibility_dropped`
 and `sub_minimum_recovery` from the run report. Every figure in §8 is read from them:
 `unit_flow` keeps each unit's legs gross, so the train's `emission_input` (−156.316432 kt of
 `co2_fuel_fossil` at 2035) and its derived reboiler `emission` (+49.079581) are separate rows,
 while `carrier_mix` nets them per unit to 107.236851 kt consumed.
+
+The duty scale index (§3.8.1) is empty in the reference data (`docs/notes/data/duty_scale_index.csv` has a header and no rows), so every figure in this document is for the unscaled base-year duties, and `duty.parquet` records them with a `scale_index` of 1 and a `scale_tier` of `none`. The example index in `carb3/data/scenarios/` changes the cement objective; see `carb3/README.md`.
 
 §8 of the specification is **not written** (`MF-20`, the §8 output schema; `T6`, its
 remainder), so the evidence-tier fields below are what the specification's rules give at this
@@ -1274,7 +1280,7 @@ in the repository today:
 |---|---|
 | `carb3/data/premises/*.csv`, rows `mvp-cement` | §1.1 to §1.10 |
 | `docs/notes/data/*.csv`, and its subset `carb3/data/reference_mvp/` | §1.11, §1.12, §6 |
-| the run's eleven parquet tables | §8's results: dispatch, builds, the carrier balance, disposal, capture by host and the cost decomposition |
+| the run's twelve parquet tables | §8's results: dispatch, builds, the carrier balance, disposal, capture by host and the cost decomposition |
 
 **Units and rounding.** Money £m at 2021 prices, energy PJ/yr, mass Mt/yr, emissions kt
 CO₂/yr. Figures are compared at six decimal places, the precision the run prints.

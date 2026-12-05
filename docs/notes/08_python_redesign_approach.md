@@ -1,5 +1,7 @@
 # Redesigning COMIT in Python — recommended approach
 
+> **Status (2026-12-05):** Proposal, not built for the R model: the full port (the parity-gate plan in section 4) has not been started. The library stack it recommends (linopy, pandera, pydantic, xarray, pyarrow, HiGHS) was adopted for the new per-site CaRB3 model in `carb3/` (see `carb3/pyproject.toml`), which is a new model, not a port of COMIT.
+
 **Question this note answers:** if COMIT were rebuilt from scratch in Python, what should the design look like, which libraries fit, and — most importantly — how do you execute a rewrite without ending up with a model that gives *slightly different answers* and no way to know which is right?
 
 A runnable proof-of-concept accompanies this note: [`examples/comit_mini_linopy.py`](examples/comit_mini_linopy.py) rebuilds the "mini scenario" from the [testing-strategy note](07_high_level_testing_strategy.md) in ~120 lines of linopy and reproduces a hand-computed optimum exactly.
@@ -17,7 +19,7 @@ Implement at least the contract and the golden masters first. They de-risk the r
 
 ## 2. What the redesign should change (and why)
 
-The R codebase's core maintenance burden is not R itself — it is that the optimisation problem is **hand-assembled**. Twenty-plus `fct_constraints_*.R` files build sparse `slam` triplet matrices row by row, with decision variables tracked by integer index in data frames. Every new constraint is bookkeeping code, and a wrong-but-feasible matrix changes answers without failing loudly (which is why the testing note leans so hard on "verify A·x against the constraint system").
+The R codebase's core maintenance burden is not R itself — it is that the optimisation problem is **hand-assembled**. Seventeen `fct_constraints_*.R` files build sparse `slam` triplet matrices row by row, with decision variables tracked by integer index in data frames. Every new constraint is bookkeeping code, and a wrong-but-feasible matrix changes answers without failing loudly (which is why the testing note leans so hard on "verify A·x against the constraint system").
 
 The single biggest win of a Python redesign is replacing that layer with an **algebraic modelling framework**, where constraints are stated mathematically and matrix assembly is the framework's job:
 
@@ -75,8 +77,7 @@ One caution surfaced by the proof-of-concept itself: LP optima can be **degenera
 ## 6. Running the proof-of-concept
 
 ```bash
-pip install linopy highspy xarray pandas
-python docs/notes/examples/comit_mini_linopy.py
+uv run --with linopy --with highspy --with xarray --with pandas python docs/notes/examples/comit_mini_linopy.py
 ```
 
 Expected: HiGHS reports an optimal objective of **1425.0**, gas production capped at 7.5 PJ in 2035 with electric boilers (not hydrogen) filling the gap, and the script's hand-calculation and invariant assertions all pass.

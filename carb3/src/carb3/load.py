@@ -33,7 +33,7 @@ DEFAULT_REFERENCE_ROOT: Path = REPO_ROOT / "docs" / "notes" / "data"
 #: Default premise root — synthetic, CSV so every file a human edits stays diffable (§3.4).
 DEFAULT_PREMISE_ROOT: Path = REPO_ROOT / "carb3" / "data" / "premises"
 
-#: The real period vector (§6.4). A 4-year first gap and 5-year gaps thereafter, so Δt is not
+#: The real period vector (note 21 §6.4). A 4-year first gap and 5-year gaps thereafter, so Δt is not
 #: uniform; spec §5.1 takes the periods from a year vector for exactly that reason.
 PERIOD_YEARS: tuple[int, ...] = (2021, 2025, 2030, 2035, 2040, 2045, 2050)
 
@@ -882,13 +882,11 @@ def _resolve_carrier_keys(
 def _resolve_cluster(reference: ReferenceTables, record: pd.Series, premise_id: str) -> None:
     """The premise's ``cluster_id``, where it states one, is a cluster §3.7 knows.
 
-    **``cluster_id`` is not a §3.1 field, and this slice carries it anyway.** §3.7's rule is
-    that "a premise is assigned to the nearest in-scope cluster on ingest (A1)", and A1 is
-    out of scope here, so the assignment has to be written down somewhere or C9
-    (infrastructure availability) has nothing to read. It is optional: a premise with no
-    ``cluster_id`` is treated as outside every cluster, which is §3.7's own
-    beyond-the-radius case and the conservative reading. Recorded as a spec gap — §3 has no
-    field for A1's output.
+    **``cluster_id`` is a §3.1 field.** §3.7's rule is that "a premise is assigned to the
+    nearest in-scope cluster on ingest (A1)", and A1 is out of scope here, so the assignment
+    is read from the premise record or C9 (infrastructure availability) has nothing to read.
+    It is optional: a premise with no ``cluster_id`` is treated as outside every cluster,
+    which is §3.7's own beyond-the-radius case and the conservative reading.
     """
     cluster_id = record.get("cluster_id")
     if cluster_id is None or pd.isna(cluster_id) or not str(cluster_id).strip():
