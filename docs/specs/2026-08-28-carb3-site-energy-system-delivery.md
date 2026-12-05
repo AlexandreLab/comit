@@ -1,10 +1,10 @@
 # CaRB3 Site Energy System — Delivery
 
-**Status:** Draft for review
-**Date:** 2026-09-02
+**Status:** Draft for review. The first slice is built (see the delivery document for task status).
+**Date:** 2026-09-02 (first written; the implementation specification dates each section)
 **Scope:** Great Britain · CaRB3 **Factory class** only (55 activities)
 
-**Five documents describe the system.** Read the [overview](2026-08-28-carb3-site-energy-system-overview.md) first.
+**Five documents describe the system** (the overview also lists the two worked examples). Read the [overview](2026-08-28-carb3-site-energy-system-overview.md) first.
 
 | Doc | For | |
 |---|---|---|
@@ -36,7 +36,15 @@
 | `docs/notes/data/carb3_comit_process_crosswalk.csv` | CaRB3 process → COMIT process code, the join that does not exist (T17) |
 | `docs/notes/data/activity_process_duty_profile.csv` | Default duty family + heat grade per process (T17) |
 | `docs/notes/data/activity_default_unit.csv` | Default installed units per activity/process/duty, incl. CHP (T18) |
-| `Makefile` | `make docs-check` / `make data-check` |
+| `Makefile` | `make docs-check` / `make data-check` (the Makefile has since grown `check`, which also runs `carb3` and `ukis`, and `carb3-run`, `carb3-report`, `data-report` and `data-worklist`; see its `help` target) |
+
+The list above is the original plan. Work delivered since is not listed row by row: the
+`carb3/` Python package (source, tests, `data/premises/`, `data/reference_mvp/` and
+`data/build_reference_mvp.py`), notes 17 to 25 under `docs/notes/`, `docs/specs/diagrams/`, the
+validators and builders under `docs/notes/data/build/`, and the plans
+`docs/superpowers/plans/2026-09-25-carb3-site-sankey-report.md` and
+`docs/superpowers/plans/2026-10-02-process-version-vs-cohort.md`. See
+[`carb3/README.md`](../../carb3/README.md) for the package.
 
 ### Modify
 
@@ -74,13 +82,13 @@ L3's taxonomy split. L5 waits on L2. L6 last, so it describes what was actually 
 
 ## Implementation Tasks
 
-**Status at 2026-10-01.** The `carb3/` Python package (`carb3/src/carb3/`) is the first slice that
+**Status at 2026-10-01** (counts in the evidence column that the validator reports were refreshed on 2026-12-05; later work, such as per-stream capture in note 24, drying carriers in note 25 and the duty scale index, is recorded in notes 20 to 25 and in the implementation specification's slice notes rather than row by row here). The `carb3/` Python package (`carb3/src/carb3/`) is the first slice that
 implements part of the specification. The statuses below describe the specification and data
 deliverables of each task, not the slice's code, and the evidence column says what was checked.
 
 | Task | What | Status | Evidence |
 |---|---|---|---|
-| T1 | Data validator and green baseline | Done | `make data-check`: 30 blocking checks, all green |
+| T1 | Data validator and green baseline | Done | `make data-check`: 35 blocking checks (30 at 2026-10-01), all green |
 | T2 | Parameterise both spec generators | Done | `make docs-check` green |
 | T3 | Fix the dead interface link | Done | Folded into T2 |
 | T4 | Write §1–§5 | Done | §1–§5 written, including §5.3.1 (plant vintage and the survival function) and §5.7 (pre-solve and post-solve checks) |
@@ -108,7 +116,7 @@ deliverables of each task, not the slice's code, and the evidence column says wh
   - Surfaced by: no generator and no validator existed for the seven hand-researched reference files
   - Files: `docs/notes/examples/validate_carb3_data.py`, `Makefile`
   - Verify: `make data-check` green on unmodified `docs/notes/data/`
-  - **Done.** 30 blocking checks + 6 advisory at 2026-10-01 (12 + 2 when first written), all green on unmodified data. Baseline counts, refreshed 2026-10-01: 375 register keys, 358 profile keys, 137 share-sum groups, 1105 option mappings, 134 library options, 332 references, 262 cited. Advisory: 17 processes with no profile, 12 with no option, 4 unused options — **these numbers are the baseline; a change in them after migration is the signal**
+  - **Done.** 35 blocking checks + 7 advisory lines at 2026-12-05 (30 + 6 at 2026-10-01, 12 + 2 when first written), all green on unmodified data. Baseline counts, refreshed 2026-12-05: 375 register keys, 358 profile keys, 1105 option mappings, 134 library options, 345 references defined, 276 cited (at 2026-10-01: 332 and 262; the 137 share-sum groups were not recounted). Advisory: 17 processes with no profile, 12 with no option, 4 unused options — **these numbers are the baseline; a change in them after migration is the signal**
   - Surfaced while building it: only **37 of 489** profile rows carry uncertainty bands (8%), so V4's R3 band-ordering assertion barely runs today. Reported as advisory, not enforced — backfilling bands is research, not a correctness bug
 - [x] **T2 (P1, human: ~1 day / CC: ~25min)** — tooling — Parameterise both spec generators, add `--check` to the diagram builder
   - Surfaced by: `build_interface_docs.py:38-39,58-59,168-169` hardcoded headings, own-prefix and label ranges
@@ -191,7 +199,7 @@ deliverables of each task, not the slice's code, and the evidence column says wh
   - All four verification items met, with one restated: **the collapse is cross-sector under D13** — 84 low-temperature-heat rows across eleven sectors to eight units, of which this dairy reaches seven, rather than the pre-D13 "eight rows to three units". Milestone M4's gate was updated to match ([notes/18](../notes/18_mvp_feature_prioritisation.md))
   - The 120 °C competition, the heat pump refused at 200 °C, the `IFDDRY` reject-heat leg feeding a heat pump, and the CHP producing heat **and** electricity into the balance are all walked with arithmetic
   - Two results the numbers produced rather than the plan anticipated: the 2050 export limit **sheds CHP rather than curtailing PV**, and §7.7's allocation puts the CHP's electricity at **282 gCO₂e/kWh** against a grid at 65, which is what kills the gas CHP by 2040
-  - **Still rests on T17 and T18 data that does not exist**: the duty families, the heat-grade bands and the default installed-unit table are asserted by the example, not read from a table
+  - **At the time, rested on T17 and T18 data that did not yet exist** (both are now Done, and `activity_process_duty_profile.csv` and `activity_default_unit.csv` exist): the duty families, the heat-grade bands and the default installed-unit table are asserted by the example, not read from a table
 - [x] **T17 (P1, human: ~3 days / CC: ~90min)** — data + spec — Give every process a duty family and a heat grade
   - **First build 2026-09-15.** `activity_process_duty_profile.csv` (427 rows, all 376 register rows, every heat row graded on a six-band set) and `carb3_comit_process_crosswalk.csv` (376 rows: direct 149, analogue 123, none 104). The §3.3 per-process sum rule disagrees with the food-and-drink example's per-vector reading — [notes/20](../notes/20_reference_data_open_questions.md) item 1
   - Surfaced by: the input-data audit ([notes/16](../notes/16_input_data_readiness.md)). The model decides what a site may build by walking `process → duty → eligible units`, and **only the first link exists**. No temperature or grade column exists in any of the ten CaRB3 reference files; the 376 register rows carry no duty family
@@ -276,7 +284,7 @@ deliverables of each task, not the slice's code, and the evidence column says wh
 
 | Deferred | Why |
 |---|---|
-| Any change to `R/` (18,126 lines, 64 files) | This specification targets a system that has not been built. COMIT is run once, coupled off, to produce V1's comparison point, so touching it now buys nothing and risks that run. |
+| Any change to `R/` (18,126 lines, 64 files) | The per-site system in this specification is only partly built (the `carb3/` slice). COMIT is run once, coupled off, to produce V1's comparison point, so touching it now buys nothing and risks that run. |
 | Full 8760-hour dispatch in the per-premise LP | Attacks §9's tractability argument directly at stock scale. Tier A exists precisely to avoid it. |
 | Seasonal (inter-period) storage state | Matters for hydrogen, barely for industrial heat and batteries. Add only if a decision turns on it. |
 | RFNBO / LCHS hourly temporal-correlation compliance | Structurally inexpressible in an annual model. Stated as a boundary in spec §2.3; not modelled. |
@@ -290,7 +298,8 @@ deliverables of each task, not the slice's code, and the evidence column says wh
 
 ```bash
 # 1. Tooling baseline — must be green BEFORE any data edit
-make data-check          # validator on unmodified docs/notes/data/
+make data-check          # validator on unmodified docs/notes/data/; today it also runs
+                         # check_eligibility.py and build_reference_mvp.py --check
 make docs-check          # both generators reproduce the published outputs byte-identically
 
 # 2. After the spec work

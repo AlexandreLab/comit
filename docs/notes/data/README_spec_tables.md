@@ -1,11 +1,12 @@
 # The §3 reference tables — first build
 
-**Date:** 2026-09-15 · **Status:** Draft v0.1 for review · **Spec:** §3 of
+**First built:** 2026-09-15 (rows edited since, up to 2026-12-05) · **Status:** Draft for review · **Spec:** §3 of
 `docs/specs/2026-08-28-carb3-site-energy-system-implementation.md`
 
-Fourteen tables populating the live specification's data model. Thirteen were built in one
+Fifteen tables populating the live specification's data model. Thirteen were built in one
 pass by eight parallel research lanes against the briefs in [`build/`](build/);
-`unit_abatement_host.csv` was added on 2026-09-17 when §3.5.3 replaced `unit.abates_unit_id`. Every lane's report
+`unit_abatement_host.csv` was added on 2026-09-17 when §3.5.3 replaced `unit.abates_unit_id`,
+and `duty_scale_index.csv` on 2026-12-04. Every lane's report
 (`build/DONE_<lane>.md`) records row counts, coverage per column, every judgement call, the
 gaps and why each is a gap, and the questions it could not settle. **Read the report before
 quoting a number from its table.** The questions are consolidated in
@@ -32,7 +33,7 @@ the spec calls `activity_process_energy_share`.
 | `decarbonisation_option_unit.csv` | the option→unit join (data-migration item C2) | 165 | lane `eligibility` | same |
 | `comit_technology_lineage.csv` | the 397-row reconciliation V1b reads (data-migration item B1) | 397 | lane `lineage` | `build/DONE_lineage.md` |
 | `process_load_shape.csv` | §3.13 `process_load_shape` | 370 | lane `loadshape` | `build/DONE_loadshape.md` |
-| `scenario_parameters.csv` | §3.8 `scenario_parameters` | 155 | lane `carriers` | `build/DONE_carriers.md` |
+| `scenario_parameters.csv` | §3.8 `scenario_parameters` | 162 | lane `carriers` | `build/DONE_carriers.md` |
 | `infrastructure_scenario.csv` | §3.7 `infrastructure_scenario` | 189 | lane `carriers` | same |
 | `duty_scale_index.csv` | §3.8.1 `duty_scale_index` | 0 | added 2026-12-04 with its header and no rows: no output projection has been sourced, and an empty table leaves every duty flat. A synthetic example that exercises all four resolution rungs is at `carb3/data/scenarios/duty_scale_index_example.csv` | spec §3.8.1; `check_duty_scale_index` in `validate_carb3_data.py` |
 | `activity_default_unit.csv` | §3.16 `activity_default_unit` | 564 | lane `default_unit`; `generic_process_elec` and `chiller_electric` added at every `site_services` on 2026-10-02 (note 20 item 72) | `build/DONE_default_unit.md` |
@@ -58,22 +59,25 @@ how to read a cell:
 |---|---|---|
 | `carrier.csv` | `comit_commodity` | The COMIT commodity codes the carrier collapses, for the lineage |
 | `carrier.csv` | `provenance` | Citation |
-| `unit.csv` | `fuel_carrier_id` | D13 (a unit is family-or-node × fuel): the fuel is part of the identity, and a column is easier to key on than the `role = fuel_input` row of §3.6 |
-| `unit.csv`, `unit_input_output.csv`, `unit_bill_of_materials.csv`, `unit_eligibility.csv` | `provenance_ref` | The spec's `provenance` column is an enum (`comit_reuse` / `bref` / `proxy`); the citation needs its own column |
+| `unit.csv`, `unit_input_output.csv`, `unit_bill_of_materials.csv`, `unit_eligibility.csv` | `provenance_ref` | In `unit.csv` the spec's `provenance` column is an enum (`comit_reuse` / `bref` / `proxy`); the citation needs its own column. The other three spec tables define no `provenance` field, so for them the pair is extra |
+| `unit_input_output.csv` | `provenance`, `confidence` | Citation and confidence per coefficient; §3.6 defines four fields only |
+| `unit_bill_of_materials.csv` | `provenance` | Citation |
+| `unit_abatement_host.csv` | `confidence` | Confidence in the host link |
+| `activity_process_register.csv` | `equipment_examples` | Examples of the equipment a process covers |
 | `unit_eligibility.csv` | `notes` | The reason for a `max_share` or `earliest_year` |
 | `process_load_shape.csv` | `carb3_activity` | `process_id` is unique only within an activity (`site_services` appears at all 55). §3.13 now keys on the pair, so this is no longer an extra column (note 20 item 3) |
 | `scenario_parameters.csv` | `unit`, `provenance`, `confidence` | The spec's `value` is unitless; a series without its unit is unusable |
 | `infrastructure_scenario.csv` | `provenance` | Citation |
 | `decarbonisation_options_library.csv` | `displaces_carrier_ids`, `route_change`, `exclusivity_group` | Data-migration items C1, C3, C4 |
 
-## The grade band sets, heat and cooling
+## The grade band sets, heat, cooling and drying
 
-§3.4 declares two grade families, each a set of gradeable `carrier` rows, and `carrier.csv`
-carries a `grade_family` column (heat or cooling) on every gradeable row and on no other.
+§3.4 declares three grade families, each a set of gradeable `carrier` rows, and `carrier.csv`
+carries a `grade_family` column (heat, cooling or drying) on every gradeable row and on no other.
 `grade_rank` is ordered by temperature within the family, rank 1 coldest, and is unique
 **within the family only**: cooling ranks 1 to 3 sit beside heat ranks 1 to 3 by design.
 C10 (the grade cascade) runs down the heat bands and up the cooling bands, and never between
-the two families.
+the families.
 
 **Heat.** The food-and-drink worked example says the four bands it uses are its own. This
 build **extends those four upward by two** so that furnace and kiln duties have somewhere to
@@ -99,12 +103,14 @@ for review, not a settled answer — note 20 lists the places it bites.
 | cooling | `cooling_0_15` | 2 | `0-15C` |
 | cooling | `cooling_gt15` | 3 | `>15C` |
 
-**The 17 `REF` duty rows sit on them since 2026-09-25** (note 22 Task 3): three on
-`cooling_lt0` (the abattoir's freezer stores, the brewery's glycol loop, and Chemical Works
+**The `REF` duty rows sit on them since 2026-09-25** (note 22 Task 3): 17 rows then, three
+on `cooling_lt0` (the abattoir's freezer stores, the brewery's glycol loop, and Chemical Works
 refrigeration, the last on a `fallback` reading of its equipment) and fourteen on
-`cooling_0_15`; nothing is on `cooling_gt15`. Each row's provenance names the temperature
-source or, where none was found, the equipment that decided the band. The two chillers
-produce `cooling_0_15` at `grade_out` 2, and the ungraded `cooling` carrier is retired.
+`cooling_0_15`. At 2026-12-05 there are 72 `REF` rows: 68 on `cooling_0_15`, 3 on `cooling_lt0`
+and 1 on `cooling_gt15`. Each row's provenance names the temperature source or, where none was
+found, the equipment that decided the band. `chiller_electric` and `chiller_electric_hfo`
+produce `cooling_0_15` at `grade_out` 2, `chiller_electric_lt0` produces `cooling_lt0` and
+`cooling_tower_wet` produces `cooling_gt15`; the ungraded `cooling` carrier is retired.
 V34 (duties are services at a grade) leg (c) is now blocking in `make data-check`.
 
 **Drying.** Added 2026-12-05 (note 25, note 20 item 79). A
@@ -127,13 +133,13 @@ load.
 | Table | The gap | Where it is explained |
 |---|---|---|
 | `process_load_shape.csv` | `duty_factor` and `peak_to_mean` blank on all 370 rows: no published load profile survived the no-invention rule. The classification is the deliverable; §3.13 now makes both optional and §5.6 defaults each to 1.00 (mean load over operating hours, the floor of the peak), flagged as an assumption not data | `build/DONE_loadshape.md`, note 20 item 2 |
-| `unit.csv` | 15 units uncosted (thermal stores, digester, solar thermal, most hybrids); `min_viable_scale` blank except on the three reject-heat recovery units, where A2 applies it (note 23); 24 units now on published UK costs, 92 on COMIT reuse, 21 proxy | `build/DONE_units.md` §4 and §7 |
+| `unit.csv` | 15 units uncosted (thermal stores, digester, solar thermal, most hybrids); `min_viable_scale` blank except on the three reject-heat recovery units, where A2 applies it (note 23); `provenance` counts over the 148 units: 31 `bref`, 93 `comit_reuse`, 24 `proxy` | `build/DONE_units.md` §4 and §7 |
 | `unit.csv` | ~~`abates_unit_id` blank on 11 of 13 abatement units~~ — **closed 2026-09-17.** The column is gone; `unit_abatement_host.csv` carries one row per (train, host) pair, 37 rows over all 13 trains, none blank, and V33 (b) is blocking | `build/DONE_units.md` §8, note 20 item 5 |
 | `unit_input_output.csv` | Capture trains other than `ccs_amine` have no coefficients; the four standalone storage units have none either, for want of a published round-trip efficiency — they are now *expressible*, since §3.6 keys on `(unit_id, carrier_id, role)` (note 20 item 4), but not yet written | `build/DONE_units.md` G2, G8 |
 | `unit_eligibility.csv` | `min_duty` on 15 rows and `earliest_year` on 9, all from the worked examples; 3,002 of 3,676 rows are `proxy`: 2,998 rebuilt from the join (each serves a duty at its process in C10's direction with a costed unit) and the two rolling mills' 4 node rows. 111 worked-example or options rows offer a unit beyond its `grade_out` at their process; `carb3` drops them from U_q, and `make data-report` lists them under V19 | `build/rebuild_eligibility_join.py`, note 22 Task 10 |
-| `activity_process_duty_profile.csv` | 246 of 538 rows are `fallback`; no row is `measured` or `high` | the two duty reports |
-| `activity_default_unit.csv` | 474 of 564 rows are `assumed`; 5 name a unit that cannot serve their duty, 4 of them named gaps in note 22 Task 10 and the fifth, a gas dryer as Shipbuilding `painting_coating`'s space heater, in note 20 item 79; the CHP shares on 17 rows are the `sector_statistic` content | `build/DONE_default_unit.md` |
-| `scenario_parameters.csv` | No 2021 export price, no hydrogen price, no reinforcement cost; import prices for 11 minor carriers absent | `build/DONE_carriers.md` §5 |
+| `activity_process_duty_profile.csv` | 248 of 538 rows are `fallback`; no row is `measured`, and 4 rows have `confidence` `high` | the two duty reports |
+| `activity_default_unit.csv` | 474 of 564 rows are `assumed`; 5 name a unit that cannot serve their duty, 4 of them named gaps in note 22 Task 10 and the fifth, a gas dryer as Shipbuilding `painting_coating`'s space heater, in note 20 item 79; 17 rows name a CHP unit, 10 of them `sector_statistic` (all `chp_gas_ccgt`) and 7 `assumed` | `build/DONE_default_unit.md` |
+| `scenario_parameters.csv` | Export prices exist for `electricity` only, 2025 to 2050 (none in 2021, none for products); no hydrogen price, no reinforcement cost; import prices for 11 minor carriers absent | `build/DONE_carriers.md` §5 |
 | `infrastructure_scenario.csv` | `unit_tariff` and `capacity_limit` blank on every row; hydrogen `available = FALSE` everywhere because nothing published names a region | same |
 
 ## Rebuilding
@@ -161,4 +167,4 @@ profile, the units or the carriers. Run the pair after a change to the options j
 `build_eligibility.py` still wrote its old no-grade-filter family rows and rewrote the whole
 file, so running it wiped that reach and the pair gave 4,329 rows against 3,773; its docstring
 records the change. The authoritative check is `make data-check`, which now covers all
-fourteen tables.
+fifteen tables.
