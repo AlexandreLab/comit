@@ -72,25 +72,30 @@ The code does these steps for one site.
 
 1. **Find the processes of the site.** Read `premise_process_detail.csv`. Keep the rows that
    are valid in the base year.
-2. **Find the units of each process.** If `premise_process_unit.csv` names units at the
-   process, use those units. If it names none, use all the units that `unit_eligibility.csv`
-   permits at the process.
-3. **Do the product test on each process.** Look at the primary output of each unit from
+2. **Find the units of each process.** If `premise_process_unit.csv` has rows for the
+   process, use the units in those rows. If it has no row for the process, use all the units
+   that `unit_eligibility.csv` permits there. This includes the units that are permitted for
+   the full activity, for example `pv_rooftop`.
+3. **Refuse a product process that names no unit.** If the process has no row in
+   `premise_process_unit.csv`, and one of the permitted units makes a product, stop the run.
+   Without this step, one permitted unit that makes no product causes the test in the
+   subsequent step to fail, and the code reads a mass as an energy.
+4. **Do the product test on each process.** Look at the primary output of each unit from
    step 2. If each primary output is a product, the process is a product process. Go to
-   step 6 for that process. Do not do steps 4 and 5.
-4. **Read the size of the process.** Read `known_activity`. If it is blank, the process gets
+   step 7 for that process. Do not do steps 5 and 6.
+5. **Read the size of the process.** Read `known_activity`. If it is blank, the process gets
    no duty. The run report lists the process.
-5. **Make the energy duties.** For each row of the process in
+6. **Make the energy duties.** For each row of the process in
    `activity_process_duty_profile.csv`:
 
    `duty = known_activity × duty_share`
 
    The duty is on the carrier and the grade of that row.
-6. **Make the product duties.** Read `premise_throughput.csv`. Keep the rows of the base
+7. **Make the product duties.** Read `premise_throughput.csv`. Keep the rows of the base
    year. For each row whose carrier is a sold product, make a duty. The quantity is the
    `quantity` of the row. The process is the process whose units make that product. Ignore
    the rows of an internal product.
-7. **Apply the scale index.** Multiply each duty by the value of `duty_scale_index.csv` for
+8. **Apply the scale index.** Multiply each duty by the value of `duty_scale_index.csv` for
    each period. If the index has no row, each period gets the base-year quantity.
 
 ## 6. The rules
@@ -135,6 +140,7 @@ Thus, for a product, the same number can be in two tables:
 |---|---|
 | No process row is valid in the base year. | `no_process_valid_in_base_year` |
 | A process has no row in the duty profile. | `has no activity_process_duty_profile row` |
+| A process has no row in `premise_process_unit.csv`, and a unit permitted there makes a product. | `product_process_names_no_unit` |
 | A duty is on a graded carrier and the profile row has no `grade_rank`. | `has no grade_rank` |
 | Two rows give the same process and carrier. | `is derived twice` |
 | A throughput row is on a sold product, and no process of the site makes that product. | `no process valid at the base year runs a unit` |
@@ -157,9 +163,8 @@ Do these steps in the order given.
    - Group B: the units make an internal product.
    - Group C: the units make a service carrier, or the process has no unit.
 4. **Name the units of each process in groups A and B.** Write them in
-   `premise_process_unit.csv`. This step is important. If you name no unit, the product test
-   uses all the eligible units. If one eligible unit is not a product maker, the test fails
-   and the process is treated as group C.
+   `premise_process_unit.csv`. This step is mandatory. If a process in group A or B has no
+   row there, the run stops (`product_process_names_no_unit`).
 5. **Give the mass of each sold product (group A).** Write one row in
    `premise_throughput.csv` for the base year. This row is the product duty.
 6. **Do not give a duty to an internal product (group B).** The model calculates its output.
@@ -269,8 +274,8 @@ processes.
   (1.382 PJ of natural gas for each Mt). A duty there would count the fuel two times.
 - Leave `coke_ovens` blank. Coke is a fuel carrier, not a product. Rule Rule 1 does not apply, so
   a `known_activity` would make a heat duty that no correct unit can supply.
-- Name the units of `hot_rolling` (step 4 of section 7). Other units can be eligible at that
-  process. If you name none, the product test can fail.
+- Name the units of `hot_rolling` and of the three internal product processes (step 4 of
+  section 7). If you name none, the run stops.
 - If the model selects an electric arc furnace to make `steel_crude`, the converter stops. The
   draw of pig iron and of sinter then goes to zero. No duty keeps the blast furnace in
   operation (note 26).
@@ -281,6 +286,7 @@ processes.
 |---|---|
 | A row for an internal product in `premise_throughput.csv` has no reader in the code. | Open. Raised by Alexandre on 2026-12-05. One option is to permit only sold products in that table. |
 | A product figure can be in `premise_throughput.csv` and in `known_activity`. | Open. Related to the point above. |
+| A process that has a duty and no row in `premise_process_unit.csv` has no existing plant. The run then has no solution in the first period. | Open. The code does not refuse it at the start. |
 | The code cannot calculate a duty from metered energy. | Open. This is algorithm A4 (the back-solve of installed capacity), which is not built. |
 | `clinker_cooling` and `site_services` of the cement works have no size. | Open. Data gap. |
 | The steel works cannot be solved. | Open. See note 26. |

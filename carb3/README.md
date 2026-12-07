@@ -272,6 +272,12 @@ The same slice-versus-spec gap is also recorded in the spec's "What the slice bu
   `grade_family` from `carrier.csv` (heat, cooling or drying), compares on the family's rank,
   reverses the comparison for cooling and never serves across families, as spec §5.5 says.
   `carrier.csv` carries the three cooling bands and the four drying bands.
+- **A process that may make a product must name its unit.** The slice has no A4 (the
+  back-solve of installed capacity), so `duties.py` refuses a process with no
+  `premise_process_unit` row when a unit eligible there makes a product
+  (`product_process_names_no_unit`). Without a named unit the code looked at every eligible
+  unit, the activity's PV rows among them, read the process as an energy process and turned
+  its tonnage into an energy duty. An energy process may still name no unit.
 - **V34 (duties are services at a grade) is asserted at load only for drying.** `load.py`
   refuses a reference root whose drying duties, dryer outputs or drying inputs are not on a
   drying band (legs e to g). The leg that rejects duty rows on a primary or emission carrier is
