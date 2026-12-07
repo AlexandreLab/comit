@@ -18,7 +18,7 @@ sources, with every populated row carrying a provenance pointer into the shared
 | `decarbonisation_options_library.csv` | One row per option: 34 cross-cutting + 100 sector-specific, each with a **TRL column**, TRL basis, constraints, UK status | 134 |
 | `process_decarbonisation_options.csv` | One row per (activity, process_set, process, option): which options apply to which process, with the option's TRL repeated for convenience | 1,105 |
 | `decarbonisation_options_challenges.csv` | The 56 data challenges flagged by the researchers, by scope | 56 |
-| `references.csv` | Shared reference table — now 270 entries (energy profile + options) | 270 |
+| `references.csv` | Shared reference table, now 365 entries | 365 |
 
 ## How to read the tables
 
