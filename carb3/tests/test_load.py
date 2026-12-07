@@ -55,6 +55,7 @@ PREMISE_FILES: dict[str, str] = {
         "capacity_share,provenance,confidence\n"
         "fx-dairy,process_hot_water_and_steam,2021,1,boiler_lt_gas,2005,1.0,fixture,high\n"
         "fx-cement,kiln_pyroprocessing,2021,1,kiln_dry_gas,,,fixture,high\n"
+        "fx-cement,cement_grinding,2021,1,grinder_mixer_elec,,,fixture,high\n"
     ),
 }
 

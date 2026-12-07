@@ -202,6 +202,66 @@ def test_a2_reports_a_process_it_cannot_size_rather_than_raising(
     assert duties.processes_without_activity(premise) == ("process_hot_water_and_steam",)
 
 
+_UNITS_HEADER = (
+    "premise_id,process_id,valid_from_year,cohort_id,unit_id,commissioned_year,"
+    "capacity_share,provenance,confidence\n"
+)
+
+
+def test_a2_refuses_a_product_process_that_names_no_unit(
+    reference, premise_root: Path
+) -> None:
+    """A process whose eligible units make a product must name the unit it runs (§3.10.2).
+
+    With no ``premise_process_unit`` row the product test falls back to every eligible
+    unit, and one that makes no product turns a mass into an energy duty. The slice has no
+    A4 (the back-solve of installed capacity) to resolve unknown plant, so it refuses.
+    """
+    root = write_premise_fixture(
+        premise_root,
+        premise_process_unit=(
+            _UNITS_HEADER
+            + "fx-cement,kiln_pyroprocessing,2021,1,kiln_dry_gas,,,fixture,high\n"
+        ),
+    )
+    premise = load.load_premise_tables("fx-cement", root)
+    with pytest.raises(
+        duties.DutyDerivationError,
+        match="product_process_names_no_unit.*'cement_grinding'.*'cement'",
+    ):
+        duties.derive_duties(reference, premise, load.PERIOD_YEARS)
+
+
+def test_a2_refuses_an_unnamed_maker_of_an_internal_product(
+    reference, premise_root: Path
+) -> None:
+    """The refusal is on the carrier kind, not the export flag: ``clinker`` counts too."""
+    root = write_premise_fixture(
+        premise_root,
+        premise_process_unit=(
+            _UNITS_HEADER
+            + "fx-cement,cement_grinding,2021,1,grinder_mixer_elec,,,fixture,high\n"
+        ),
+    )
+    premise = load.load_premise_tables("fx-cement", root)
+    with pytest.raises(
+        duties.DutyDerivationError,
+        match="product_process_names_no_unit.*'kiln_pyroprocessing'.*'clinker'",
+    ):
+        duties.derive_duties(reference, premise, load.PERIOD_YEARS)
+
+
+def test_a2_lets_an_energy_process_name_no_unit(reference, premise_root: Path) -> None:
+    """A process none of whose eligible units makes a product is not refused.
+
+    ``fx-dairy`` names a unit on its boiler house only; ``direct_heating`` and
+    ``site_services`` name none and still derive their energy duties.
+    """
+    premise = load.load_premise_tables("fx-dairy", premise_root)
+    derived = {d.process_id for d in duties.derive_duties(reference, premise, load.PERIOD_YEARS)}
+    assert {"direct_heating", "site_services"} <= derived
+
+
 def test_a2_fails_loud_with_no_process_valid_at_the_base_year(
     reference, premise_root: Path
 ) -> None:
@@ -690,17 +750,29 @@ def test_an_unservable_duty_is_named_with_premise_and_period(
 ) -> None:
     """Plan §5.2: reported by name before the LP is built, not raised.
 
-    ``cement_grinding`` is the real case. The reference duty profile types it ``MOT`` on
-    ``motive_power`` while every eligible unit makes ``cement``, so the carrier test empties
-    U_q. The cement worked example reaches the real duty — ``cement`` as a mass — only
-    through the D10 site-intelligence override that plan §3.3 puts out of the minimal A2.
+    The case is built by refusing every dryer at the admission screen, which empties U_q for
+    ``fx-dairy``'s four drying duties. This test once used ``fx-cement``'s grinder, which
+    named no unit: the product test fell back to every eligible unit, the activity's PV rows
+    among them, read the grinder as an energy process and derived a ``motive_power`` duty
+    nothing could serve. That is the misreading
+    :func:`carb3.duties._refuse_unnamed_product_process` now refuses, so it cannot be the
+    example.
     """
-    cement = build(reference, screen, premise_root, "fx-cement")
-    assert cement.eligible[("fx-cement", "cement_grinding", "motive_power")] == frozenset()
+    dryers = {"dryer_direct_coal", "dryer_direct_gas", "dryer_electric", "dryer_heat_pump"}
+    assert dryers <= screen.admitted
+    no_dryers = load.AdmissionScreen(
+        admitted=screen.admitted - dryers,
+        dropped=screen.dropped
+        + tuple(load.UnitDrop(unit_id=u, leg="capex", detail="fixture") for u in sorted(dryers)),
+    )
+    dairy = build(reference, no_dryers, premise_root)
+    drying = {key for key in dairy.eligible if key[1] == "direct_heating"}
+    assert len(drying) == 4
+    assert all(dairy.eligible[key] == frozenset() for key in drying)
 
-    reported = diagnose.diagnose_unservable_duties(cement, screen)
+    reported = diagnose.diagnose_unservable_duties(dairy, no_dryers)
     assert reported
-    assert {r.duty for r in reported} == {("fx-cement", "cement_grinding", "motive_power")}
+    assert {r.duty for r in reported} == drying
     assert {r.period for r in reported} == set(load.PERIOD_YEARS)
     assert all(r.removed for r in reported)
     assert all(isinstance(d, load.UnitDrop) for r in reported for d in r.removed)

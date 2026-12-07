@@ -238,6 +238,50 @@ def units_run_by(
     }
 
 
+def _refuse_unnamed_product_process(
+    reference: ReferenceTables,
+    premise: PremiseTables,
+    premise_id: str,
+    process_id: str,
+    valid_from_year: int,
+    candidates: set[str],
+) -> None:
+    """Refuse a process that may make a product and names no unit (§3.10.2).
+
+    :func:`units_run_by` falls back to the eligible candidates when a process has no
+    ``premise_process_unit`` row, and :func:`makes_only_a_product` then asks whether *every*
+    candidate makes a product. One eligible unit that does not is enough to answer no, and
+    the process is read as an energy process: its ``known_activity``, a mass, becomes an
+    energy duty, which is the ``cement_grinding`` defect again, reached by a missing row
+    instead of a wrong test. A4 (the back-solve of installed capacity) is what resolves
+    unknown plant, and the slice has no A4, so the premise must name the unit.
+
+    A process none of whose candidates makes a product is not refused here: it is an energy
+    process whatever it runs.
+    """
+    children = premise.premise_process_unit
+    named = children[
+        (children["process_id"] == process_id)
+        & (children["valid_from_year"] == valid_from_year)
+    ]
+    if not named.empty:
+        return
+    carrier = reference.carrier.set_index("carrier_id")
+    products = sorted(
+        c
+        for c in _primary_outputs(reference, candidates)
+        if c in carrier.index and str(carrier.loc[c, "carrier_kind"]) == "product"
+    )
+    if products:
+        raise DutyDerivationError(
+            f"product_process_names_no_unit: {premise_id}: process {process_id!r} names no "
+            f"unit in premise_process_unit, and units eligible there make "
+            f"{', '.join(repr(c) for c in products)}. Whether the process states a mass duty "
+            "or an energy duty depends on which unit it runs, so name the unit (§3.10.2). "
+            "The slice has no A4 (the back-solve of installed capacity) to resolve it"
+        )
+
+
 def _primary_outputs(reference: ReferenceTables, unit_ids: set[str]) -> set[str]:
     """The ``primary_output`` carriers of a set of units — §5.1's c*_u, collected."""
     io = reference.unit_input_output
@@ -355,6 +399,9 @@ def derive_duties(
             )
         runs = units_run_by(
             reference, premise, activity, process_id, int(process["valid_from_year"])
+        )
+        _refuse_unnamed_product_process(
+            reference, premise, premise_id, process_id, int(process["valid_from_year"]), runs
         )
         if makes_only_a_product(reference, runs):
             # The process makes a substance. Its duty, if it has one, is the mass stated by

@@ -143,7 +143,10 @@ process list for that year**.
 Optional. One row per **cohort**: a batch of one unit's capacity installed in the same year,
 under one `premise_process_detail` window. The rows under one window are that process's
 **complete** list of plant. A window with no rows means the plant is unknown and A4 (the
-carrier-mix rule) resolves it from the candidate units. It feeds D11 (existing plant has an
+carrier-mix rule) resolves it from the candidate units. **The slice has no A4, so a process
+whose eligible units make a product must have a row here**: without one the run stops with
+`product_process_names_no_unit`, because the code could not tell a mass duty from an energy
+one. An energy process may still have none. It feeds D11 (existing plant has an
 age); a row with no `commissioned_year` falls back to `construction_year`, then to the default.
 
 | Field | Required | Key | What it means | Example |
