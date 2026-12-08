@@ -371,7 +371,10 @@ def test_coefficient_leg_counts(
 ) -> None:
     with_rows = set(reference.unit_input_output["unit_id"])
     without = set(reference.unit["unit_id"]) - with_rows
-    assert len(without) == 25, "plan §3.2's 26, less generic_process_elec (note 22 §2)"
+    assert len(without) == 23, (
+        "plan §3.2's 26, less generic_process_elec (note 22 §2), less battery_2h and battery_4h "
+        "(storage rows added by the December 2026 input data review)"
+    )
     assert {d.unit_id for d in screen.dropped if d.leg == "coefficients"} == without
 
 
@@ -494,18 +497,24 @@ def test_measured_counts_match_the_plan(
     eligible maker of ``heat_150_400`` (note 20 item 79): 3,676 rows. 48 of the 97 named a
     unit the price leg drops, each for burning hydrogen, biomethane or solid biomass, none
     of which has an import price: 1,344.
+    The ninth (2026-12-07, the input data review, note 28) gave ``battery_2h`` and
+    ``battery_4h`` their storage rows (discharge 1, charge -1/0.85), so both pass the
+    coefficient leg: 38 units on the unit leg, 79 dropped, 69 admitted. It moved seven
+    standalone ``space_heating`` duties to ``heat_lt60`` (note 20 item 73's rule), which the
+    rebuilt join offers to 13 more grade-1 rows: 3,689 rows, 46 of them on the unit leg and
+    1,340 on a dropped unit.
     """
     dropped = {d.unit_id for d in screen.dropped}
     unit_leg = {d.unit_id for d in screen.dropped if d.leg != "import_price"}
     assert len(reference.unit) == 148
-    assert len(unit_leg) == 40
-    assert len(dropped) == 81
-    assert len(screen.admitted) == 67
+    assert len(unit_leg) == 38
+    assert len(dropped) == 79
+    assert len(screen.admitted) == 69
 
     elig = reference.unit_eligibility
-    assert len(elig) == 3676
-    assert int(elig["unit_id"].isin(unit_leg).sum()) == 50
-    assert int(elig["unit_id"].isin(dropped).sum()) == 1344
+    assert len(elig) == 3689
+    assert int(elig["unit_id"].isin(unit_leg).sum()) == 46
+    assert int(elig["unit_id"].isin(dropped).sum()) == 1340
 
 
 def test_a_drop_is_reported_once_per_failing_leg(screen: load.AdmissionScreen) -> None:

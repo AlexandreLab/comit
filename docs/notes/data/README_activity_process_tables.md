@@ -16,12 +16,12 @@ carries a provenance pointer into `references.csv`.
 |---|---|---|
 | `activity_process_register.csv` | §3.2 `activity_process_register` | 375 |
 | `activity_process_energy_share.csv` | §3.3 `activity_process_energy_share` | 489 |
-| `references.csv` | reference table (keyed `ref_id`) | 79 |
+| `references.csv` | reference table (keyed `ref_id`) | 365 |
 | `activity_profile_coverage_notes.csv` | per-activity evidence notes and known gaps | 55 |
 
 `carb3_factory_processes.json` is untouched; the register CSV is its expanded,
 provenance-carrying successor (process lists were widened well beyond the JSON's 2–3
-per activity — e.g. Cement Works goes from 2 processes to 7).
+per activity — e.g. Cement Works goes from 2 processes to 9).
 
 ## Schema notes (deviations and conventions)
 
@@ -31,8 +31,8 @@ per activity — e.g. Cement Works goes from 2 processes to 7).
   title, publisher, year and URL. Where a table/page is named, the researcher actually
   saw it; otherwise the note says "document level".
 - `evidence_tier` uses the spec's enum. No row claims `metered`; the top tier present is
-  `published_sec` (129 rows), then `engineering` (301), `fallback` (58).
-- `confidence`: high 6 · medium 384 · low 98. Most `published_sec` rows are marked
+  `published_sec` (128 rows), then `engineering` (303), `fallback` (58).
+- `confidence`: high 6 · medium 385 · low 98. Most `published_sec` rows are marked
   *medium* rather than high because the underlying breakdowns are US or pre-2016 sector
   studies applied to GB sites.
 - `share_low`/`share_high` are populated only where a source gave a range or sources
