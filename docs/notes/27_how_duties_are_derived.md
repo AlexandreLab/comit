@@ -227,6 +227,11 @@ The model solves this site. The figures below come from the code.
   fixed duty.
 - `clinker_cooling` has no size because the source data has no electricity figure for it.
   This is a data gap, not a design decision.
+- `site_services` has no size for the same reason. `activity_process_energy_share.csv` has
+  no `Cement Works` share for it on any vector, so the premise's `known_activity` is blank
+  and Rule 5 gives no duty. A cement works does use energy for offices, lighting and space
+  heating, so this is also a data gap. When a share is added, the other shares on that vector
+  must be lowered to keep their sum at 1.00.
 
 ## 9. Example 2: an integrated steel works
 
